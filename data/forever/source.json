@@ -7,12 +7,17 @@
   "license": "MIT (WoWSims repository; Blizzard game data remains third-party)",
   "counts": {
     "upstream_items": 7836,
-    "filtered_items": 3563,
-    "daggers": 166,
+    "filtered_items": 567,
+    "daggers": 45,
     "consumables": 434,
     "enchants": 248,
-    "buffs_index": 69
+    "buffs_index": 69,
+    "rare": 325,
+    "epic": 242,
+    "phase1": 424,
+    "review": 75,
+    "excluded_after_initial_filter": 449
   },
-  "filter": "classAllowlist empty or includes Rogue=4; reqLvl <= 60 or missing; armor <= leather; melee dagger only, ranged bow/crossbow/gun/thrown; all phases retained; no claim of current availability",
-  "note": "Raw records preserved. Stats enum from proto/common.proto, not Classic; no ranking. Random suffixes, race restrictions and phase availability still need validation."
+  "filter": "Rare (3) or Epic (4), base ilvl > 50, required level <=60 or missing, Rogue class allowed or unspecified; armor slots leather only; cloak and jewelry not subject to leather; melee dagger only; ranged bow/crossbow/gun/thrown; reject caster/healing/mana stats; retain physical offense, non-caster daggers and curated possible DPS effects; ambiguous items held outside active catalog; all phases retained",
+  "note": "Provisional heuristic DPS classification; mixed DPS/defensive items may remain if offensive stats are present. No claim of live availability or effect implementation; review excluded from active catalog. Original upstream blob is pinned."
 }

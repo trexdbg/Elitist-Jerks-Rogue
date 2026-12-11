@@ -69,3 +69,7 @@ Installer [Python 3.10+](https://www.python.org/downloads/windows/), télécharg
 ## Performance v0.3
 
 Interface : jusqu'à 20 000 combats par scénario (80 000 au total), 1 à 4 processus CPU, graine configurable, intervalle de confiance et temps de calcul. Lancer `py -3 benchmark.py` pour mesurer les performances sur Windows. [Mesures et limites](docs/performance_v03.md).
+
+## Catalogue Rogue dagues
+
+567 objets rares/épiques, ilvl > 50, cuir pour les pièces d'armure, filtre DPS physique, 45 dagues. Les effets incertains sont identifiés, les objets ambigus sont hors catalogue actif. Buffs, consommables et enchantements importés. [Catalogue et limites](docs/catalogue_equipement.md). Le catalogue n'est pas encore relié à un sélecteur d'équipement complet.
