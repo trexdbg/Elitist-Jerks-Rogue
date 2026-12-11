@@ -41,4 +41,10 @@ Option de calcul sur le premier build classé. AP, force, agilité, hit/crit/has
 
 Tests de procs, activation partagée, aura Felstriker, extra attack non récursive, immunité, interruption, EP et parcours de formulaire ajoutés dans test_v06.py.
 Workflow du commit e5a9de9f0fabf10693324c0027d66e58c82b9b71 réussi : https://github.com/trexdbg/Elitist-Jerks-Rogue/actions/runs/48883811005 .
-Aucune calibration live personnelle ni validation visuelle dans un navigateur. Les travaux de progression/annulation dans le navigateur ne sont pas intégrés à ce stade.
+Aucune calibration live personnelle ni validation visuelle dans un navigateur. 
+
+## Suivi du calcul dans l'interface
+
+Une recherche en cours à la fois via le nouveau formulaire JavaScript. Le serveur local multithread fournit les états de progression, le temps écoulé, l'étape et les séries terminées. Annulation coopérative à la prochaine fin de build (ou de série EP) ; un lot de calcul déjà soumis doit finir, donc pas d'arrêt immédiat. Les résultats restent en mémoire (cinq recherches au maximum) ; le formulaire HTML historique reste utilisable sans JavaScript. L'interface reste liée à 127.0.0.1:8765 et refuse les autres Host/Origin.
+
+Tests dans test_jobs.py : routes HTTP, exécution parallèle depuis le serveur local, progression et interruption coopérative. Le benchmark contient aussi un profil avec Felstriker, Heart of Wyrmthalak, Hand of Justice et Crusader.
