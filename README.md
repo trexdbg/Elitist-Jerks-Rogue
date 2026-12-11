@@ -2,6 +2,15 @@
 
 Projet de theorycraft PvE : comparer plusieurs spécialisations, équipements et rotations de voleur sur différents profils de boss. Le moteur doit être spécifique à WoW Forever, et non une copie des règles de Classic.
 
+## Recherche en cours
+
+- [Catalogue des sources et preuves](docs/sources.md)
+- [Premières données numériques (78 lignes)](data/mecaniques.csv)
+
+## Contraintes Python
+
+Python 3 standard, sans dépendance externe au départ. Fonctions courtes, noms explicites, commentaires en français, données CSV séparées du calcul. Pas de framework ni de classes complexes. Toute hypothèse doit être identifiée et chaque mécanique testable séparément.
+
 ## Architecture proposée
 
 - `data/` : données versionnées des talents, sorts, objets, sets, poisons, buffs et boss, avec sources et statut de validation.
@@ -26,7 +35,7 @@ Projet de theorycraft PvE : comparer plusieurs spécialisations, équipements et
 - Seuil : 4 pièces.
 - Effet : une attaque de mêlée peut restaurer 20 énergie.
 - Statut : seuil et montant corroborés par plusieurs bases WoW Forever (consultées le 11 décembre 2026).
-- À mesurer : probabilité ou PPM, attaques éligibles, cooldown interne éventuel, traitement des attaques supplémentaires.
+- Mesure communautaire EV-0144 : 0,83 PPM (modèle 0,8), coups blancs réussis ; 1 900 procs sur 70 840 coups pour T0 et T0.5 combinés. À revalider sur le live. Voir docs/sources.md.
 - Ne pas utiliser automatiquement les 35 énergie de Classic, ni transformer le proc en +20 énergie maximale.
 - Le moteur devra enregistrer énergie brute, effective et perdue au cap.
 
@@ -47,4 +56,4 @@ Sources :
 
 ## État
 
-Cahier des charges initial uniquement. Aucun moteur DPS validé ni classement BiS disponible à ce stade.
+Collecte initiale de sources et données commencée. Aucun moteur DPS implémenté ni classement BiS validé à ce stade.
