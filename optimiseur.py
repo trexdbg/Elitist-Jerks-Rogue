@@ -97,7 +97,14 @@ def optimiser(builds, plan=((500, 40), (5000, 5), (20000, 5)), coeurs=4, graine=
         for etape,(n,k) in enumerate(plan,1):
             taches = [(build, n, graine) for build in retenus]
             if progress: progress(etape,0,len(taches),n)
-            resultats = pool.map(evaluer, taches) if pool else map(evaluer, taches)
+            def resultats_lots():
+                # Lots bornés : une interruption du callback ne laisse pas
+                # des centaines de tâches soumises au pool.
+                taille = max(1,coeurs*2) if pool else 1
+                for debut in range(0,len(taches),taille):
+                    lot=taches[debut:debut+taille]
+                    yield from pool.map(evaluer,lot) if pool else map(evaluer,lot)
+            resultats = resultats_lots()
             notes = []
             for i, result in enumerate(resultats, 1):
                 notes.append(result)
