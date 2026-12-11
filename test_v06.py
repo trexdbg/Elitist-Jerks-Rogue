@@ -63,6 +63,25 @@ class TestsV06(unittest.TestCase):
         self.assertAlmostEqual(a[0]['ep'],1)
         self.assertEqual(a,poids(self.r,self.b,10,42,20))
 
+    def test_windfury_and_stones(self):
+        from optimiseur import generer
+        r,b,_=appliquer({'mh':12590,'oh':13368},self.r,self.b,{'raid_windfury':1,'wf_chance':100,'wf_icd':0,'stone_mh':1})
+        r['effets']=[e for e in r['effets'] if e.get('windfury')]
+        a=simuler(r,b,1)
+        self.assertEqual(a['stats']['Windfury Totem_procs'],a['stats'].get('MH_normal',0))
+        builds,_,_=generer({'mh':[12590],'oh':[13368]},self.r,self.b,{'stone_mh':1},rotations=(0,),poisons=(('instant','deadly'),),limite=1)
+        self.assertEqual(builds[0]['rogue']['armes'][0]['poison'],'instant')
+        self.assertEqual(builds[0]['buffs']['stone_mh'],1)
+
+    def test_cleave(self):
+        from talents import appliquer_talents, PRESETS
+        r,b=appliquer_talents(self.r,self.b,PRESETS['combat'])
+        b.update(duree=30,cibles=1)
+        x=simuler(r,b,42)
+        y=simuler(r,dict(b,cibles=2),42)
+        self.assertGreater(y['degats']['Blade Flurry (cible secondaire)'],0)
+        self.assertAlmostEqual(y['dps']-x['dps'],y['degats']['Blade Flurry (cible secondaire)']/30)
+
     def test_interface_ep(self):
         self.assertIn('crusader_ppm',page())
         self.assertIn('ep_n',page())
