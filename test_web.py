@@ -11,8 +11,12 @@ class TestsWeb(unittest.TestCase):
         self.assertEqual(r[2][0]['dps_sources'].get('Instant Poison', 0), 0)
         self.assertIn('Lancer la comparaison', page({}, r))
 
+    def test_parallelisme(self):
+        v = {'iterations':'500', 'x_duree':'10', 'y_duree':'10', 'graine':'42'}
+        self.assertEqual(calculer(dict(v, coeurs='1')), calculer(dict(v, coeurs='2')))
+
     def test_validation(self):
-        for v in ({'a_0_vitesse':'0'}, {'a_ap':'nan'}, {'a_t0':'8'}, {'x_glancing':'99'}, {'iterations':'0'}):
+        for v in ({'a_0_vitesse':'0'}, {'a_ap':'nan'}, {'a_t0':'8'}, {'x_glancing':'99'}, {'iterations':'0'}, {'iterations':'20001'}, {'graine':'-1'}, {'coeurs':'5'}):
             with self.assertRaises(ValueError):
                 calculer(v)
 

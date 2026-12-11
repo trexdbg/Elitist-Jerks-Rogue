@@ -2,6 +2,7 @@
 import random
 from collections import Counter
 from statistics import mean, stdev
+from math import sqrt
 
 
 def reduction_armure(armure, niveau=60):
@@ -46,6 +47,12 @@ def simuler(rogue, boss, graine=1):
     snd_debut = None
     haste = rogue['haste']
     swings = [a['vitesse'] / haste for a in rogue['armes']]
+    # Ces paramètres restent constants pendant le combat.
+    set_actif = rogue['t0'] >= 5 or rogue['t05'] >= 4
+    chances_set = [chance_ppm(rogue['set_ppm'], a['vitesse']) if rogue['set_mode'] == 'ppm'
+                   else rogue['set_chance'] for a in rogue['armes']]
+    poisons = [a['poison'] for a in rogue['armes']]
+    chances_poison = [rogue['chance_poison'].get(nom, 0) for nom in poisons]
     dp_stacks, dp_tick, dp_fin = 0, inf, inf
     degats, stats = Counter(), Counter()
 
@@ -65,8 +72,8 @@ def simuler(rogue, boss, graine=1):
 
     def poison(main):
         nonlocal dp_stacks, dp_tick, dp_fin
-        nom = rogue['armes'][main]['poison']
-        if nom == 'aucun' or rng.random() >= rogue['chance_poison'][nom]:
+        nom = poisons[main]
+        if nom == 'aucun' or rng.random() >= chances_poison[main]:
             return
         stats[nom + '_procs'] += 1
         if rng.random() >= boss['toucher_poison'] or boss['nature'] == 0:
@@ -92,11 +99,8 @@ def simuler(rogue, boss, graine=1):
         degats[nom] += brut * facteur * physique
         poison(main)
         # T0 et T0.5 utilisent le même effet : pas de double comptage ici.
-        if blanche and (rogue['t0'] >= 5 or rogue['t05'] >= 4):
-            chance = chance_ppm(rogue['set_ppm'], rogue['armes'][main]['vitesse'])
-            if rogue['set_mode'] == 'fixe':
-                chance = rogue['set_chance']
-            if rng.random() < chance:
+        if blanche and set_actif:
+            if rng.random() < chances_set[main]:
                 stats['set_procs'] += 1
                 gain_energie(20, 'set_energie')
         return True
@@ -151,24 +155,30 @@ def simuler(rogue, boss, graine=1):
                     else:
                         gain_energie(cout * rogue['refund'], 'refund')
         # Avancer directement au prochain événement, jamais après la fin du combat.
-        evenements = [prochain_tick, *swings, dp_tick, dp_fin, snd_fin, duree]
-        if gcd > t:
-            evenements.append(gcd)
-        t = min(evenements)
+        t = min(prochain_tick, *swings, dp_tick, dp_fin, snd_fin, duree,
+                gcd if gcd > t else inf)
     if snd_debut is not None:
         stats['snd_secondes'] += duree - snd_debut
     stats['energie_finale'] = energie
     return {'dps': sum(degats.values()) / duree, 'degats': dict(degats), 'stats': dict(stats)}
 
 
-def comparer(rogue, boss, iterations=1000):
-    assert iterations > 0
-    resultats = [simuler(rogue, boss, i) for i in range(iterations)]
-    dps = [r['dps'] for r in resultats]
+def comparer(rogue, boss, iterations=1000, graine=0):
+    if iterations < 1:
+        raise ValueError('Il faut au moins un combat.')
+    # Garder uniquement les totaux et les DPS, pas tous les combats en mémoire.
+    dps = []
     stats, degats = Counter(), Counter()
-    for r in resultats:
+    for i in range(iterations):
+        r = simuler(rogue, boss, graine + i)
+        dps.append(r['dps'])
         stats.update(r['stats'])
         degats.update(r['degats'])
-    return {'dps': mean(dps), 'ecart_type': stdev(dps) if iterations > 1 else 0,
+    sigma = stdev(dps) if iterations > 1 else 0
+    erreur = sigma / sqrt(iterations) if iterations > 1 else None
+    moyenne = mean(dps)
+    return {'dps': moyenne, 'ecart_type': sigma, 'iterations': iterations,
+            'erreur_standard': erreur, 'marge_95': 1.96 * erreur if erreur is not None else None,
+            'dps_min': min(dps), 'dps_max': max(dps),
             'stats': {k: v / iterations for k, v in stats.items()},
             'dps_sources': {k: v / iterations / boss['duree'] for k, v in degats.items()}}

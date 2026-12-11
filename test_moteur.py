@@ -13,6 +13,16 @@ class TestsMoteur(unittest.TestCase):
     def test_reproductible(self):
         self.assertEqual(simuler(ROGUE, BOSS, 42), simuler(ROGUE, BOSS, 42))
 
+    def test_precision_statistique(self):
+        r = comparer(ROGUE, BOSS, 100, graine=42)
+        self.assertAlmostEqual(r['erreur_standard'], r['ecart_type'] / 10)
+        self.assertAlmostEqual(r['marge_95'], 1.96*r['erreur_standard'])
+        self.assertLessEqual(r['dps_min'], r['dps'])
+        self.assertGreaterEqual(r['dps_max'], r['dps'])
+        self.assertEqual(comparer(ROGUE, BOSS, 1)['marge_95'], None)
+        self.assertEqual(r, comparer(ROGUE, BOSS, 100, graine=42))
+        self.assertNotEqual(r['dps'], comparer(ROGUE, BOSS, 100, graine=43)['dps'])
+
     def test_sans_set(self):
         self.assertEqual(simuler(SANS_SET, BOSS)['stats'].get('set_procs', 0), 0)
 

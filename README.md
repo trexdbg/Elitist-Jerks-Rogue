@@ -65,3 +65,7 @@ Lancer `python main.py` pour comparer les profils de démonstration et `python -
 ## Interface web v0.2 — Windows
 
 Installer [Python 3.10+](https://www.python.org/downloads/windows/), télécharger et extraire le dépôt, puis double-cliquer sur **lancer.bat**. Le navigateur ouvre http://127.0.0.1:8765/ (alternative : `py -3 web_app.py`). Aucune dépendance externe. Comparaison de deux profils sur deux boss fictifs. [Guide Windows et limites](docs/interface_windows.md). Tests : `python -m unittest -v`.
+
+## Performance v0.3
+
+Interface : jusqu'à 20 000 combats par scénario (80 000 au total), 1 à 4 processus CPU, graine configurable, intervalle de confiance et temps de calcul. Lancer `py -3 benchmark.py` pour mesurer les performances sur Windows. [Mesures et limites](docs/performance_v03.md).

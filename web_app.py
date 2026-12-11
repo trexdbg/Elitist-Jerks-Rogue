@@ -5,6 +5,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
 import math
+import os
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context, freeze_support
+from time import perf_counter
 import webbrowser
 from threading import Timer
 
@@ -108,12 +112,25 @@ def profil_boss(valeurs, prefixe, stats):
     return b
 
 
+def calcul_scenario(config):
+    # Fonction au niveau du module : nécessaire pour multiprocessing sous Windows.
+    r, b, iterations, graine = config
+    return comparer(r, b, iterations, graine), b['duree']
+
+
 def calculer(valeurs):
-    iterations = int(nombre(valeurs, 'iterations', 500, 10, 2000))
+    iterations = int(nombre(valeurs, 'iterations', 500, 10, 20000))
+    graine = int(nombre(valeurs, 'graine', 0, 0, 2147483647))
+    coeurs = int(nombre(valeurs, 'coeurs', 0, 0, 4))
     profils = [profil_rogue(valeurs, p) for p in ('a', 'b')]
-    # Valider les quatre combinaisons avant de lancer les calculs.
-    configs = [(r, profil_boss(valeurs, p, stats)) for p in ('x', 'y') for r, stats in profils]
-    return [(comparer(r, b, iterations), b['duree']) for r, b in configs]
+    configs = [(r, profil_boss(valeurs, p, stats), iterations, graine)
+               for p in ('x', 'y') for r, stats in profils]
+    coeurs = coeurs or min(4, os.cpu_count() or 1)
+    # Un processus par scénario. Les petits calculs évitent le coût de démarrage.
+    if coeurs == 1 or iterations < 500:
+        return [calcul_scenario(c) for c in configs]
+    with ProcessPoolExecutor(max_workers=coeurs, mp_context=get_context('spawn')) as pool:
+        return list(pool.map(calcul_scenario, configs))
 
 
 def champ(valeurs, cle, libelle, defaut, mini, maxi, pas):
@@ -148,9 +165,12 @@ def carte_boss(valeurs, p, titre):
     return f'<section class="panel"><h2>{titre}</h2><div class="fields">{h}</div></section>'
 
 
-def resultats_html(resultats):
+def resultats_html(resultats, secondes=None):
     if not resultats:
         return '<section class="panel empty">Lance une simulation pour comparer les quatre scénarios.</section>'
+    n = resultats[0][0]['iterations']
+    temps = f' · {secondes:.2f} s de calcul' if secondes is not None else ''
+    resume = f'<p class="muted">{n:,} combats par scénario · {4*n:,} au total{temps}. IC95 : incertitude sur le DPS moyen, pas sur les règles du jeu.</p>'
     h = ''
     for i in (0, 2):
         a, b = resultats[i][0], resultats[i+1][0]
@@ -159,7 +179,7 @@ def resultats_html(resultats):
         diff = f'{delta:+.2f} %' if delta is not None else 'n/a (A = 0)'
         h += f'<section class="panel"><h2>{titre} <span class="tag">B vs A : {diff}</span></h2><div class="scores">'
         for nom, r in [('A',a),('B',b)]:
-            h += f'<div><small>Profil {nom}</small><strong>{r["dps"]:.2f} <small>DPS</small></strong><span>σ {r["ecart_type"]:.2f} DPS</span></div>'
+            h += f'<div><small>Profil {nom}</small><strong>{r["dps"]:.2f} <small>DPS</small></strong><span>IC95 moyen : ± {r["marge_95"]:.2f} DPS</span><span>σ combat : {r["ecart_type"]:.2f} DPS</span><span>Min / max : {r["dps_min"]:.1f} / {r["dps_max"]:.1f}</span></div>'
         h += '</div><table><thead><tr><th>Source / indicateur</th><th>A</th><th>B</th></tr></thead><tbody>'
         maximum = max(a['dps'],b['dps'],1)
         for s in sorted(set(a['dps_sources']) | set(b['dps_sources'])):
@@ -169,19 +189,19 @@ def resultats_html(resultats):
             facteur = 100/resultats[i][1] if cle=='snd_secondes' else 1
             h += f'<tr><td>{nom}</td><td>{a["stats"].get(cle,0)*facteur:.2f}</td><td>{b["stats"].get(cle,0)*facteur:.2f}</td></tr>'
         h += '</tbody></table></section>'
-    return '<div class="grid">'+h+'</div>'
+    return resume+'<div class="grid">'+h+'</div>'
 
 
-def page(valeurs=None, resultats=None, erreur=''):
+def page(valeurs=None, resultats=None, erreur='', secondes=None):
     valeurs = valeurs or {}
     message = f'<p class="error" role="alert">{escape(erreur)}</p>' if erreur else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Elitist Jerks Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><span class="tag">Prototype v0.2</span></header>
+<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><span class="tag">Prototype v0.3</span></header>
 <aside>Modèle expérimental : profils fictifs, rotation Combat simplifiée. Pas de BiS ni de DPS validé en jeu. Les trois spécialisations et les objets réels restent à intégrer. Les pourcentages de combat saisis sont déjà effectifs, après toucher/expertise.</aside>
-{message}<h2 class="section-title" id="resultats">Résultats</h2>{resultats_html(resultats)}
+{message}<h2 class="section-title" id="resultats">Résultats</h2>{resultats_html(resultats, secondes)}
 <form action="/simulate#resultats" method="post"><div class="section-head"><h2>Configurations</h2><a href="/">Réinitialiser</a></div><div class="grid">{carte_rogue(valeurs,'a','Profil A · référence')}{carte_rogue(valeurs,'b','Profil B · comparaison')}</div>
 <h2 class="section-title">Rencontres</h2><div class="grid">{carte_boss(valeurs,'x','Boss 1 · standard')}{carte_boss(valeurs,'y','Boss 2 · personnalisable')}</div>
-<div class="run panel">{champ(valeurs,'iterations','Combats par scénario',500,10,2000,1)}<button type="submit">Lancer la comparaison</button><small>4 scénarios · graines reproductibles</small></div></form>
+<div class="run panel">{champ(valeurs,'iterations','Combats par scénario',500,10,20000,1)}{champ(valeurs,'graine','Graine de départ',0,0,2147483647,1)}{select(valeurs,'coeurs','Processus CPU','0',[('0','Auto (max. 4)'),('1','1 — séquentiel'),('2','2'),('3','3'),('4','4')])}<button type="submit">Lancer la comparaison</button><small>4 scénarios · graines reproductibles · jusqu’à 80 000 combats</small></div></form>
 <footer>Python standard · calcul local · aucune donnée envoyée à Internet</footer></main></body></html>'''
 
 
@@ -215,7 +235,9 @@ class Serveur(BaseHTTPRequestHandler):
             if not 0 < taille <= 32000:
                 raise ValueError('Taille de formulaire invalide.')
             valeurs = {k:v[-1] for k,v in parse_qs(self.rfile.read(taille).decode('utf-8'), max_num_fields=200).items()}
-            self.envoyer(page(valeurs, calculer(valeurs)))
+            debut = perf_counter()
+            resultats = calculer(valeurs)
+            self.envoyer(page(valeurs, resultats, secondes=perf_counter()-debut))
         except ValueError as e:
             self.envoyer(page(valeurs, erreur=str(e)), statut=400)
 
@@ -232,4 +254,5 @@ def lancer():
 
 
 if __name__ == '__main__':
+    freeze_support()
     lancer()
