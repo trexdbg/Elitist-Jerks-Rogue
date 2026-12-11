@@ -3,6 +3,8 @@ from copy import deepcopy
 from equipement import (appliquer, selectionner, lire, EMPLACEMENTS, objets)
 from optimiseur import generer, optimiser
 from profils import ROGUE, BOSS
+from moteur import simuler
+from web_opt import page, calcul
 
 
 class TestsEquipement(unittest.TestCase):
@@ -39,8 +41,24 @@ class TestsEquipement(unittest.TestCase):
         self.assertEqual(len(builds),9)
         x,h=optimiser(builds,((3,4),(5,2)),1)
         self.assertEqual(len(x),2)
-        self.assertEqual(x,h and optimiser(builds,((3,4),(5,2)),2)[0])
+        self.assertEqual(x,optimiser(builds,((3,4),(5,2)),2)[0])
         self.assertGreaterEqual(x[0]['resultat']['dps'],x[1]['resultat']['dps'])
+
+    def test_potions(self):
+        r,b,_=appliquer({'mh':12783,'oh':13368},ROGUE,BOSS,{'frenzy':1,'tea':1})
+        b['duree']=180
+        s=simuler(r,b,42)['stats']
+        self.assertEqual(s['frenzy_uses'],2)
+        self.assertEqual(s['frenzy_secondes'],60)
+        self.assertEqual(s['tea_uses'],1)
+        self.assertAlmostEqual(r['energie_max']+sum(v for k,v in s.items() if k.endswith('_utile'))-s['energie_depensee'],s['energie_finale'])
+
+    def test_interface(self):
+        v={'mh':['12783'],'oh':['13368'],'limite':['2'],'n1':['10'],'n2':['10'],'n3':['10'],
+           'coeurs':['1'],'duree':['10'],'frenzy':['0','1'],'rotation':['3']}
+        r=calcul(v)
+        self.assertEqual(r[1][0]['candidats'],2)
+        self.assertIn('Classement expérimental',page(v,r))
 
 if __name__=='__main__':
     unittest.main()

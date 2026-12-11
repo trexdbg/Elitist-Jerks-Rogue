@@ -3,6 +3,7 @@ from copy import deepcopy
 from html import escape
 from time import perf_counter
 import math
+from itertools import product
 import os
 
 from equipement import (EMPLACEMENTS, objets, autorise, avertissements_objet,
@@ -64,8 +65,16 @@ def calcul(v):
     buffs = {k: nombre(v,k,d,0,hi) for k,d,hi in (
         ('force_base',70,500),('agi_base',130,500),('force',0,500),('agilite',0,500),
         ('ap',0,2000),('crit',0,50),('hit',0,50),('haste',0,100),('kings',0,20))}
-    for k in ('elixir','food','zone','enchant_mh','enchant_oh'):
-        buffs[k] = entier(v,k,0,0,999999)
+    buffs['zone'] = entier(v,'zone',0,0,999999)
+    categories = {'elixir':ELIXIRS,'food':NOURRITURES,'enchant_mh':ENCHANTS_DAGUE,
+                  'enchant_oh':ENCHANTS_DAGUE,'frenzy':(0,1),'tea':(0,1)}
+    try:
+        axes = [tuple(dict.fromkeys(int(x) for x in v.get(k,['0']))) for k in categories]
+    except (ValueError,TypeError):
+        raise ValueError('Consommable invalide.')
+    if any(not a or any(x not in options for x in a) for a,options in zip(axes,categories.values())):
+        raise ValueError('Consommable non pris en charge.')
+    buffs['variantes'] = [dict(zip(categories, a)) for a in product(*axes)]
     graine = entier(v,'graine',0,0,2147483647)
     builds,total,rejetes = generer(choix,r,b,buffs,rotations,poisons,talents,
                                    entier(v,'limite',400,1,2000),graine,phase,'strict' in v)
@@ -108,6 +117,14 @@ def resultats_html(r):
         h+='<p>Équipement :</p><ul>'+''.join(f'<li>{escape(k)} : {escape(noms.get(id,"Vide"))} ({id})</li>' for k,id in x['ids'].items())+'</ul>'
         h+='<p>DPS par source : '+escape(', '.join(f'{k}: {d:.2f}' for k,d in a['dps_sources'].items()))+'</p>'
         h+=f'<p>AP hors bonus T0 : {x["rogue"]["ap"]:.1f} · Procs set : {a["stats"].get("set_procs",0):.2f} · Énergie set utile : {a["stats"].get("set_energie_utile",0):.2f}</p>'
+        actifs=x['buffs']
+        conso=[consommable(actifs[k])['name'] for k in ('elixir','food') if actifs.get(k)]
+        if actifs.get('frenzy'):
+            conso.append('Major Frenzy Potion')
+        if actifs.get('tea'):
+            conso.append('Thistle Tea')
+        h+='<p>Consommables : '+escape(', '.join(conso) or 'Aucun')+'</p>'
+        h+=f'<p>Enchantements MH/OH : {actifs.get("enchant_mh",0)} / {actifs.get("enchant_oh",0)} · Potions : {a["stats"].get("frenzy_uses",0):.2f} · Thé : {a["stats"].get("tea_uses",0):.2f} · Énergie thé utile : {a["stats"].get("tea_utile",0):.2f}</p>'
         if x['notes']:
             h+='<p class="error">Effets non calculés / conditions : '+escape('; '.join(x['notes']))+'</p>'
         h+='</details>'
@@ -133,11 +150,13 @@ def page(v=None,r=None,erreur=''):
         ('force','Force raid',500),('agilite','Agilité raid',500),('ap','AP raid',2000),
         ('crit','Critique raid (%)',50),('hit','Toucher mêlée raid (%)',50),
         ('haste','Hâte raid (%)',100),('kings','Multiplicateur attributs (%)',20)))
-    conso=menu(v,'elixir','Un élixir/flacon (cumul conservateur)',[(0,'Aucun')]+[(id,consommable(id)['name']) for id in ELIXIRS if id],[0])
-    conso+=menu(v,'food','Nourriture',[(0,'Aucune')]+[(id,consommable(id)['name']) for id in NOURRITURES if id],[0])
+    conso=menu(v,'elixir','Un élixir/flacon (cumul conservateur)',[(0,'Aucun')]+[(id,consommable(id)['name']) for id in ELIXIRS if id],[0],True)
+    conso+=menu(v,'food','Nourriture',[(0,'Aucune')]+[(id,consommable(id)['name']) for id in NOURRITURES if id],[0],True)
     conso+=champ(v,'zone','Zone ID (flacons conditionnels)',0,0,999999)
     for k in ('enchant_mh','enchant_oh'):
-        conso+=menu(v,k,k,[(0,'Aucun'),(2563,'+15 force'),(2564,'+15 agilité')],[0])
+        conso+=menu(v,k,k,[(0,'Aucun'),(2563,'+15 force'),(2564,'+15 agilité')],[0],True)
+    conso+=menu(v,'frenzy','Major Frenzy Potion',[(0,'Non'),(1,'Oui : +80 AP / 30s')],[0],True)
+    conso+=menu(v,'tea','Thistle Tea',[(0,'Non'),(1,'Oui : +100 énergie')],[0],True)
     param=menu(v,'phase','Phase maximum',[(1,'Phase 1'),(2,'Phase 1 + 2')],[1])
     param+=menu(v,'rotation','Slice and Dice (CP, 0 = désactivé)',[(i,str(i)) for i in range(6)],[1,3,5],True)
     param+=menu(v,'poisons','Poisons MH / OH',[(k,' / '.join(p)) for k,p in POISONS.items()],['id','di','ii'],True)
@@ -151,7 +170,7 @@ def page(v=None,r=None,erreur=''):
     checked='checked' if 'strict' in v else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Optimiseur Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
 <header><div class="eyebrow">WOW FOREVER / RECHERCHE DE BUILDS</div><h1>Optimiseur <span>dagues</span></h1><a href="/">Comparaison manuelle</a></header>
-<aside>Prototype v0.4 : classement partiel, Sinister Strike / Eviscerate / SnD seulement. Tables de boss et stats nues hypothétiques. Les procs d'objets, arbres complets, potions actives et buffs temporaires ne sont pas encore calculés. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
+<aside>Prototype v0.4 : classement partiel, Sinister Strike / Eviscerate / SnD seulement. Tables de boss et stats nues hypothétiques. Les procs d'objets, arbres complets, autres buffs temporaires ne sont pas encore calculés. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
 {err}{resultats_html(r)}<form action="/optimiseur" method="post"><h2 class="section-title">Équipement candidat</h2><section class="panel fields">{gear}</section>
 <h2 class="section-title">Personnage et rencontre</h2><section class="panel fields">{base}</section>
 <h2 class="section-title">Buffs et consommables</h2><section class="panel"><p>Sommes de buffs permanents après vérification des cumuls. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>

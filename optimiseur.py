@@ -17,6 +17,9 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
     axes = [tuple(dict.fromkeys(choix.get(k, (0,)))) for k in EMPLACEMENTS]
     axes += [tuple(dict.fromkeys(rotations)), tuple(dict.fromkeys(poisons)),
              tuple(dict.fromkeys(talents))]
+    base_buffs = {k:v for k,v in buffs.items() if k != 'variantes'}
+    variantes = buffs.get('variantes', [{}])
+    axes.append(tuple(variantes))
     if limite < 1 or any(not a for a in axes):
         raise ValueError('Espace de recherche vide.')
     total = prod(map(len, axes))
@@ -41,9 +44,10 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
     builds, rejetes = [], 0
     for v in combinaisons:
         ids = dict(zip(EMPLACEMENTS, v))
-        cp, pois, oh = v[-3:]
+        cp, pois, oh, variante = v[-4:]
+        actifs = dict(base_buffs, **variante)
         try:
-            r, b, notes = appliquer(ids, rogue, boss, buffs, phase, strict)
+            r, b, notes = appliquer(ids, rogue, boss, actifs, phase, strict)
         except ValueError:
             rejetes += 1
             continue
@@ -51,7 +55,7 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
         for a, p in zip(r['armes'], pois):
             a['poison'] = p
         builds.append({'ids': ids, 'rotation': cp, 'poisons': pois, 'oh': oh,
-                       'rogue': r, 'boss': b, 'notes': notes, 'buffs': buffs})
+                       'rogue': r, 'boss': b, 'notes': notes, 'buffs': actifs})
         if len(builds) >= limite:
             break
     if not builds:

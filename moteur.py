@@ -42,6 +42,10 @@ def simuler(rogue, boss, graine=1):
     inf = float('inf')
     tick = rogue['tick']
     prochain_tick = tick
+    # Consommables actifs : désactivés dans les anciens profils.
+    prochaine_frenzy = 0.0 if rogue.get('frenzy') else inf
+    frenzy_fin = inf
+    prochain_the = 0.0 if rogue.get('tea') else inf
     gcd = 0.0
     snd_fin = inf
     snd_debut = None
@@ -106,6 +110,15 @@ def simuler(rogue, boss, graine=1):
         return True
 
     while t < duree:
+        if frenzy_fin <= t:
+            ap -= 80
+            frenzy_fin = inf
+        if prochaine_frenzy <= t:
+            ap += 80
+            frenzy_fin = t + 30
+            prochaine_frenzy = t + 120
+            stats['frenzy_uses'] += 1
+            stats['frenzy_secondes'] += min(30, duree-t)
         if prochain_tick <= t:
             gain_energie(10 * tick, 'regen')
             prochain_tick += tick
@@ -154,8 +167,14 @@ def simuler(rogue, boss, graine=1):
                         cp = 0 if nom == 'Eviscerate' else min(5, cp + builder['cp'])
                     else:
                         gain_energie(cout * rogue['refund'], 'refund')
+        # Thistle Tea : utiliser à énergie basse, après une dépense si possible.
+        if prochain_the <= t and energie <= 20:
+            gain_energie(100, 'tea')
+            stats['tea_uses'] += 1
+            prochain_the = t + 300
         # Avancer directement au prochain événement, jamais après la fin du combat.
         t = min(prochain_tick, *swings, dp_tick, dp_fin, snd_fin, duree,
+                prochaine_frenzy, frenzy_fin, prochain_the if prochain_the > t else inf,
                 gcd if gcd > t else inf)
     if snd_debut is not None:
         stats['snd_secondes'] += duree - snd_debut

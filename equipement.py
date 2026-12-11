@@ -98,6 +98,8 @@ def appliquer(ids, rogue, boss, buffs=None, phase=1, strict=False):
     """Les profils d'entrée excluent TOUT le stuff et les buffs ajoutés ici."""
     r, b = deepcopy(rogue), deepcopy(boss)
     buffs = buffs or {}
+    r['frenzy'] = bool(buffs.get('frenzy', 0))
+    r['tea'] = bool(buffs.get('tea', 0))
     choisis = selectionner(ids, phase)
     stats, pseudo, sets = Counter(), Counter(), Counter()
     avertissements = []
