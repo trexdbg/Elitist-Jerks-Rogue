@@ -67,6 +67,7 @@ class TestsV06(unittest.TestCase):
         from optimiseur import generer
         r,b,_=appliquer({'mh':12590,'oh':13368},self.r,self.b,{'raid_windfury':1,'wf_chance':100,'wf_icd':0,'stone_mh':1})
         r['effets']=[e for e in r['effets'] if e.get('windfury')]
+        b['blanc']={}
         a=simuler(r,b,1)
         self.assertEqual(a['stats']['Windfury Totem_procs'],a['stats'].get('MH_normal',0))
         builds,_,_=generer({'mh':[12590],'oh':[13368]},self.r,self.b,{'stone_mh':1},rotations=(0,),poisons=(('instant','deadly'),),limite=1)
