@@ -141,7 +141,7 @@ def resultats_html(r):
     h+='<p>'+ ' → '.join(f'{x["candidats"]} builds × {x["combats"]} combats' for x in hist)+'</p>'
     for i,x in enumerate(res,1):
         a=x['resultat']
-        h+=f'<details {"open" if i==1 else ""}><summary>{i}. {a["dps"]:.2f} ± {a["marge_95"]:.2f} DPS | SnD {x["rotation"]} CP | {escape("/".join(x["poisons"]))} | {escape(x.get('talent_nom',''))} / {escape(x.get('style',''))}</summary>'
+        h+=f'<details {"open" if i==1 else ""}><summary>{i}. {a["dps"]:.2f} ± {a["marge_95"]:.2f} DPS | SnD {x["rotation"]} CP | {escape("/".join(x["poisons"]))} | {escape(x.get("talent_nom",""))} / {escape(x.get("style",""))}</summary>'
         h+=f'<p>Finisher à {x["finisher_cp"]} CP · Refresh SnD à {x["refresh"]} s · Rupture : {x["rupture"]} · OH {100*x["oh"]:.0f}%</p>'
         h+='<p>Talents : '+escape(', '.join(f'{k} {v}' for k,v in x['rogue'].get('talents',{}).items() if v))+'</p>'
         h+='<p>Équipement :</p><ul>'+''.join(f'<li>{escape(k)} : {escape(noms.get(id,"Vide"))} ({id})</li>' for k,id in x['ids'].items())+'</ul>'
@@ -163,7 +163,7 @@ def resultats_html(r):
         export.update(specs=['custom'],builder=[x['style']],rotation=[str(x['rotation'])],
                       finisher=[str(x['finisher_cp'])],refresh=[str(x['refresh'])],bleeds=[str(int(x['rupture']))],
                       poisons=[next(k for k,p in POISONS.items() if p==x['poisons'])])
-        export.update({'talent_'+n:[str(v)] for n,v in x['rogue'].get('talents',{}).items()})
+        export.update({'talent_'+n:[str(x['rogue'].get('talents',{}).get(n,0))] for n in INDEX})
         h+=f'<button type="button" class="secondary reload-build" data-build="{escape(json.dumps(export),quote=True)}">Recharger ce build</button>'
         h+='</details>'
     return h+'</section>'
