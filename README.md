@@ -17,7 +17,7 @@ Python 3 standard, sans dépendance externe au départ. Fonctions courtes, noms 
 - `sim/` : moteur de simulation événementielle (attaques, ticks d'énergie, GCD, cooldowns, procs, DoT, phases de boss).
 - `profiles/` : configurations de personnages, équipements, talents, priorités de rotation et rencontres.
 - `tests/` : tests unitaires des mécaniques, reproductibilité et comparaison aux logs.
-- Interface de comparaison à définir après validation du moteur.
+- Interface web locale de comparaison disponible (prototype v0.2).
 
 ## Exigences
 
@@ -61,3 +61,7 @@ Collecte initiale de sources et prototype Python v0.1 implémenté et testé. Au
 ## Prototype Python v0.1
 
 Lancer `python main.py` pour comparer les profils de démonstration et `python -m unittest -v` pour les tests. Voir [documentation du moteur](docs/moteur_v01.md). Ce prototype n'est pas un simulateur DPS validé en jeu. Les trois spécialisations complètes et l'import des données restent à faire.
+
+## Interface web v0.2 — Windows
+
+Installer [Python 3.10+](https://www.python.org/downloads/windows/), télécharger et extraire le dépôt, puis double-cliquer sur **lancer.bat**. Le navigateur ouvre http://127.0.0.1:8765/ (alternative : `py -3 web_app.py`). Aucune dépendance externe. Comparaison de deux profils sur deux boss fictifs. [Guide Windows et limites](docs/interface_windows.md). Tests : `python -m unittest -v`.
