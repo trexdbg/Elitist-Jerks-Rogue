@@ -77,6 +77,60 @@ def simuler(rogue, boss, graine=1):
     poised = talents is not None
     ghost_cd = 0.0 if rang('Ghostly Strike') else inf
     ambush_fin = -1.0
+    effets = rogue.get('effets',())
+    actifs = [dict(e,fin=inf,pret=0.0,ap_bonus=0.0,crit_bonus=0.0) for e in effets]
+    partage = 0.0
+    famille = boss.get('famille','autre')
+    cycle = boss.get('cycle',0)
+    pause = boss.get('pause',0)
+    if pause and not 0 < pause < cycle:
+        raise ValueError('Pause doit être inférieure au cycle.')
+    prochain_mouvement = cycle-pause if cycle and pause else inf
+    melee = True
+    critique_bonus = 0.0
+    felstriker = 0
+    haste_objets = 1.0
+
+    def activer(e):
+        nonlocal ap, critique_bonus, felstriker, haste_objets
+        nom = e['nom']
+        stats[nom+'_procs'] += 1
+        if e['type']=='energy':
+            gain_energie(e['valeur'],nom)
+            return
+        if e['type']=='damage':
+            mult = boss.get(e['ecole'],1.0)
+            if e['id']==22321 and famille=='orc': mult *= 3
+            if rng.random() < boss['toucher_poison']:
+                degats[nom] += rng.uniform(e['minimum'],e['maximum'])*mult
+                stats[nom+'_hits'] += 1
+            return
+        if e['fin'] == inf:
+            if e['type']=='felstriker': felstriker += 1
+            if e['type']=='stats':
+                multiplicateur=rogue.get('multiplicateur_attributs',1)
+                e['ap_bonus']=e['valeur']+(e.get('force',0)+e.get('agi',0))*multiplicateur
+                e['crit_bonus']=e.get('agi',0)*multiplicateur*.000345
+                ap += e['ap_bonus']
+                critique_bonus += e['crit_bonus']
+            if e['type']=='crit': critique_bonus += e['valeur']
+            if e['type']=='haste':
+                haste_objets *= 1+e['valeur']
+                changer_haste(facteur_haste())
+        stats[nom+'_secondes'] += max(0,min(duree,t+e['duree'])-(t if e['fin']==inf else min(duree,e['fin'])))
+        e['fin'] = t+e['duree']
+
+    def expirer(e):
+        nonlocal ap, critique_bonus, felstriker, haste_objets
+        if e['type']=='felstriker': felstriker -= 1
+        if e['type']=='stats':
+            ap -= e['ap_bonus']
+            critique_bonus -= e['crit_bonus']
+        if e['type']=='crit': critique_bonus -= e['valeur']
+        if e['type']=='haste':
+            haste_objets /= 1+e['valeur']
+            changer_haste(facteur_haste())
+        e['fin']=inf
 
     def infliger(nom, montant):
         nonlocal mark_stock
@@ -100,7 +154,7 @@ def simuler(rogue, boss, graine=1):
             gain_cp(1)
 
     def facteur_haste():
-        return rogue['haste'] * (rogue['snd_haste'] if snd_debut is not None else 1) * (1.2 if bf_fin > t else 1)
+        return rogue['haste'] * (rogue['snd_haste'] if snd_debut is not None else 1) * (1.2 if bf_fin > t else 1) * haste_objets
 
     def facteur_poison():
         return (1+.04*rang('Vile Poisons'))*(1.3 if venom_fin > t else 1)
@@ -140,7 +194,7 @@ def simuler(rogue, boss, graine=1):
             dp_stacks = min(5, dp_stacks + 1)
             dp_fin = t + 12
 
-    def attaque(nom, main, brut, blanche, sans_poison=False):
+    def attaque(nom, main, brut, blanche, sans_poison=False, extra=False):
         nonlocal cold, last_crit
         table = boss['blanc' if blanche else 'jaune']
         if not blanche and talents is not None:
@@ -152,6 +206,10 @@ def simuler(rogue, boss, graine=1):
             if cold and nom in ('Backstab','Mutilate','Eviscerate','Sinister Strike','Ambush'):
                 table['crit'] = 1
                 cold = False
+        if felstriker:
+            table={'crit':1}
+        elif critique_bonus:
+            table=dict(table,crit=min(1,max(0,table.get('crit',0)+critique_bonus)))
         resultat = jet_melee(rng, table)
         last_crit = resultat == 'crit'
         stats[nom + '_' + resultat] += 1
@@ -169,9 +227,40 @@ def simuler(rogue, boss, graine=1):
             if rng.random() < chances_set[main]:
                 stats['set_procs'] += 1
                 gain_energie(20, 'set_energie')
+        if not sans_poison and brut > 0 and not extra and actifs:
+            critique_original = last_crit
+            for e in actifs:
+                if 'cd' in e or e['pret'] > t or ('main' in e and e['main']!=main): continue
+                chance = chance_ppm(e['ppm'],rogue['armes'][main]['vitesse']) if 'ppm' in e else e.get('chance',0)
+                if e['id']==11815 and famille=='dwarf': chance*=3
+                if rng.random() >= chance: continue
+                e['pret']=t+e.get('icd',0)
+                if e['type']=='extra':
+                    stats[e['nom']+'_procs']+=1
+                    attaque(e['nom'],0,degats_arme(rng,rogue['armes'][0],ap),True,extra=True)
+                else: activer(e)
+            last_crit = critique_original
         return True
 
     while t < duree:
+        if prochain_mouvement <= t:
+            melee = not melee
+            prochain_mouvement = t+(cycle-pause if melee else pause)
+            if melee:
+                swings=[t+a['vitesse']/haste for a in rogue['armes']]
+            else:
+                swings=[inf,inf]
+                stats['hors_melee_secondes']+=min(pause,duree-t)
+        for e in actifs:
+            if e['fin'] <= t: expirer(e)
+        if melee and partage <= t:
+            for e in actifs:
+                if 'cd' not in e or e['pret']>t: continue
+                if e['type']=='energy' and energie>rogue['energie_max']-e['valeur']: continue
+                activer(e)
+                e['pret']=t+e['cd']
+                partage=t+e.get('partage',0)
+                if partage>t: break
         if frenzy_fin <= t:
             ap -= 80
             frenzy_fin = inf
@@ -218,7 +307,7 @@ def simuler(rogue, boss, graine=1):
                 swings[main] = t + arme['vitesse'] / haste
 
         # Priorités configurables. Les CD hors GCD sont des hypothèses explicites.
-        if talents is not None:
+        if melee and talents is not None:
             if cold_cd <= t:
                 cold = True
                 cold_cd = t+180
@@ -233,7 +322,7 @@ def simuler(rogue, boss, graine=1):
                 prep_cd = t+600
                 shank_cd = premed_cd = t
                 stats['Preparation_casts'] += 1
-        if gcd <= t:
+        if melee and gcd <= t:
             builder = rogue['builder']
             refresh = rogue.get('snd_refresh',0)
             if rogue['snd'] and cp >= rogue['snd_cp'] and (snd_debut is None or snd_fin-t <= refresh):
@@ -345,7 +434,10 @@ def simuler(rogue, boss, graine=1):
         # Avancer directement au prochain événement, jamais après la fin du combat.
         t = min(prochain_tick, *swings, dp_tick, dp_fin, snd_fin, duree,
                 prochaine_frenzy, frenzy_fin, prochain_the if prochain_the > t else inf,
-                gcd if gcd > t else inf, rupture_tick, rupture_fin, mark_fin,
+                gcd if gcd > t and melee else inf, rupture_tick, rupture_fin, mark_fin, prochain_mouvement,
+                *(e['fin'] for e in actifs),
+                *(e['pret'] for e in actifs if 'cd' in e and e['pret']>t),
+                partage if partage>t else inf,
                 *(x for x in (shank_cd, ar_cd, bf_cd, ar_fin, bf_fin, cold_cd, premed_cd, prep_cd, mark_cd, ghost_cd) if x > t))
     if snd_debut is not None:
         stats['snd_secondes'] += duree - snd_debut
