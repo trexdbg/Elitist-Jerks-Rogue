@@ -86,7 +86,7 @@ def evaluer(tache):
     return dict(build, resultat=comparer(build['rogue'], build['boss'], n, graine))
 
 
-def optimiser(builds, plan=((500, 40), (5000, 5), (20000, 5)), coeurs=4, graine=0):
+def optimiser(builds, plan=((500, 40), (5000, 5), (20000, 5)), coeurs=4, graine=0, progress=None):
     """Top N par étape. Nouvelles graines à chaque étape ; pas une preuve de BiS."""
     if not builds or coeurs < 1 or not plan or any(n < 2 or k < 1 for n, k in plan):
         raise ValueError('Plan invalide.')
@@ -94,12 +94,14 @@ def optimiser(builds, plan=((500, 40), (5000, 5), (20000, 5)), coeurs=4, graine=
     historique = []
     pool = ProcessPoolExecutor(max_workers=coeurs, mp_context=get_context('spawn')) if coeurs > 1 else None
     try:
-        for n, k in plan:
+        for etape,(n,k) in enumerate(plan,1):
             taches = [(build, n, graine) for build in retenus]
+            if progress: progress(etape,0,len(taches),n)
             resultats = pool.map(evaluer, taches) if pool else map(evaluer, taches)
             notes = []
             for i, result in enumerate(resultats, 1):
                 notes.append(result)
+                if progress: progress(etape,i,len(taches),n)
                 if i % 10 == 0 or i == len(taches):
                     print(f'{n} combats/build : {i}/{len(taches)}', flush=True)
             notes.sort(key=lambda x: x['resultat']['dps'], reverse=True)
