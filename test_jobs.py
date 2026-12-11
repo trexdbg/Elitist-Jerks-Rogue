@@ -60,7 +60,7 @@ class TestsJobs(unittest.TestCase):
             self.assertIn('job-panel',html)
             self.assertEqual(requete('GET','/jobs.js')[0],200)
             self.assertEqual(requete('GET','/optimiseur',host='other.example')[0],403)
-            code,body=requete('POST','/optimiseur/demarrer','limite=2&n1=10&n2=10&n3=10&k1=2&k2=1&coeurs=1&duree=10')
+            code,body=requete('POST','/optimiseur/demarrer','limite=2&n1=10&n2=10&n3=10&k1=2&k2=1&coeurs=2&duree=10')
             self.assertEqual(code,202)
             ident=json.loads(body)['id']
             self.assertEqual(attendre(ident)['etat'],'done')
