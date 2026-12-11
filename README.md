@@ -1,0 +1,50 @@
+# Elitist Jerks Rogue — WoW Forever
+
+Projet de theorycraft PvE : comparer plusieurs spécialisations, équipements et rotations de voleur sur différents profils de boss. Le moteur doit être spécifique à WoW Forever, et non une copie des règles de Classic.
+
+## Architecture proposée
+
+- `data/` : données versionnées des talents, sorts, objets, sets, poisons, buffs et boss, avec sources et statut de validation.
+- `sim/` : moteur de simulation événementielle (attaques, ticks d'énergie, GCD, cooldowns, procs, DoT, phases de boss).
+- `profiles/` : configurations de personnages, équipements, talents, priorités de rotation et rencontres.
+- `tests/` : tests unitaires des mécaniques, reproductibilité et comparaison aux logs.
+- Interface de comparaison à définir après validation du moteur.
+
+## Exigences
+
+- Comparer des configurations complètes sur un même combat, avec graines reproductibles et plusieurs itérations.
+- Calculer DPS moyen, dispersion, détail des dégâts par source, uptime des buffs, énergie générée/perdue et nombre de procs.
+- Gérer les deux armes séparément : vitesse, dégâts, compétence, table d'attaque et poison.
+- Gérer les points de combo, finishers, refunds, énergie maximale, ticks, GCD, cooldowns et priorités de rotation.
+- Compter les pièces réellement équipées pour activer tous les seuils de set atteints. Les effets peuvent être passifs, conditionnels, déclenchés ou temporaires.
+- Profils de boss : niveau, armure, résistances/immunités, accès au dos, temps hors mêlée, phases, cibles secondaires, durée. Les paramètres non vérifiés restent explicites.
+- Buffs et debuffs de raid configurables ; éviter les doubles comptages.
+- Conserver la provenance des valeurs et les versions/hotfixes. Toute donnée supposée doit être identifiée ; ne pas présenter une estimation comme un DPS validé.
+
+## Première mécanique documentée : Darkmantle (T0.5)
+
+- Seuil : 4 pièces.
+- Effet : une attaque de mêlée peut restaurer 20 énergie.
+- Statut : seuil et montant corroborés par plusieurs bases WoW Forever (consultées le 11 décembre 2026).
+- À mesurer : probabilité ou PPM, attaques éligibles, cooldown interne éventuel, traitement des attaques supplémentaires.
+- Ne pas utiliser automatiquement les 35 énergie de Classic, ni transformer le proc en +20 énergie maximale.
+- Le moteur devra enregistrer énergie brute, effective et perdue au cap.
+
+Sources :
+- https://www.wowhead.com/forever/item-set=1676/darkmantle-armor
+- https://raiddex.com/en/wow-forever/sets/darkmantle-armor-2
+- https://raiddex.com/en/wow-forever/spells/rogue-armor-energize
+- https://foreverdb.net/sim/rogue (référence communautaire à contrôler ; armure serveur notamment incertaine).
+
+## Roadmap
+
+1. Définir les règles de combat et leur provenance ; isoler les hypothèses.
+2. Implémenter le moteur événementiel et les tests (énergie, swings, combo, procs).
+3. Intégrer les talents et rotations Assassination / Combat / Subtlety adaptés à Forever.
+4. Alimenter la base de stuff, sets, enchants, poisons, buffs et boss.
+5. Confronter les sorties aux logs en jeu et mesurer les écarts.
+6. Ajouter une comparaison de builds, des stat weights locaux et une interface.
+
+## État
+
+Cahier des charges initial uniquement. Aucun moteur DPS validé ni classement BiS disponible à ce stade.
