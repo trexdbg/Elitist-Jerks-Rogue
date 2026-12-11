@@ -21,7 +21,7 @@ def modifier(r,b,nom,n):
         b['toucher_poison']=min(1,b['toucher_poison']+n/1000)
     elif nom=='Crit rating':
         for table in (b['blanc'],b['jaune']): table['crit']=min(1,table.get('crit',0)+n/1400)
-    elif nom=='Haste rating': r['haste']*=1+n/1000
+    elif nom=='Haste rating': r['haste']+=n/1000
     elif nom=='Expertise rating':
         for table in (b['blanc'],b['jaune']):
             for k in ('esquive','parade'): table[k]=max(0,table.get(k,0)-n/1000)
