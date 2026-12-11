@@ -1,5 +1,6 @@
 """Catalogue Forever et conversion des statistiques, sans dépendance."""
 import json
+from effets import effets_objet, effet_croise
 from collections import Counter
 from copy import deepcopy
 from functools import lru_cache
@@ -16,7 +17,7 @@ EMPLACEMENTS = {
 # Un seul choix par catégorie dans cette version (cumul conservateur).
 ELIXIRS = (0, 13452, 12451, 12460, 12820, 274273, 274274, 274275, 274276)
 NOURRITURES = (0, 250072)
-ENCHANTS_DAGUE = (0, 2563, 2564)
+ENCHANTS_DAGUE = (0, 2563, 2564, 1900)
 
 
 @lru_cache(maxsize=None)
@@ -43,6 +44,8 @@ def avertissements_objet(o):
     for cle in ('itemEffects', 'procRate', 'weaponSkills', 'randomSuffixOptions',
                 'randomSuffixGroup', 'creatureFamilies', 'socketColors'):
         if o.get(cle):
+            if cle in ('itemEffects','procRate') and effets_objet(o,'mh'):
+                continue
             messages.append(cle)
     for cle in ('areaStats', 'zoneStats', 'mobTypeStats'):
         if v.get(cle):
@@ -103,12 +106,14 @@ def appliquer(ids, rogue, boss, buffs=None, phase=1, strict=False):
     choisis = selectionner(ids, phase)
     stats, pseudo, sets = Counter(), Counter(), Counter()
     avertissements = []
+    r['effets'] = []
     for emplacement, o in choisis.items():
         v = o['scalingOptions']['0']
         ajouter_stats(stats, v.get('stats', {}))
         ajouter_stats(pseudo, o.get('pseudoStats', []))
         if o.get('setId'):
             sets[o['setId']] += 1
+        r['effets'].extend(effets_objet(o,emplacement))
         alertes = avertissements_objet(o)
         if alertes:
             avertissements.append(o['name'] + ' : ' + ', '.join(alertes))
@@ -117,9 +122,31 @@ def appliquer(ids, rogue, boss, buffs=None, phase=1, strict=False):
                 min=v['weaponDamageMin'], max=v['weaponDamageMax'],
                 vitesse=o['weaponSpeed'], normalisation=1.7)
     r['t0'], r['t05'] = sets[184], sets[1676]
+    r['sets'] = dict(sets)
+    if buffs.get('raid_windfury'):
+        r['effets'].append(dict(id=10614,nom='Windfury Totem',type='extra',chance=buffs.get('wf_chance',20)/100,icd=buffs.get('wf_icd',.1),bonus_ap=buffs.get('wf_ap',315),windfury=True))
+    if sets[143]>=2:
+        pseudo[12]+=2
+    if sets[142]>=2:
+        r['effets'].append(dict(id=142,nom='Stormshroud 2p',type='damage',chance=.10,minimum=15,maximum=25,ecole='nature'))
+    if sets[142]>=3:
+        r['effets'].append(dict(id=142,nom='Stormshroud 3p',type='energy',chance=.03,valeur=18))
+    if sets[142]>=4:
+        stats[14]+=14
+
     for id, n in sets.items():
+        if id in (142,143): continue
         if (id == 184 and n >= 3) or (id == 1676 and n >= 2) or (id not in (184, 1676) and n >= 2):
             avertissements.append(f'Set {id} ({n} pièces) : seuls T0 3/5p et T0.5 4p sont calculés.')
+    # Buffs nommés : valeurs de travail configurables via les suppléments manuels.
+    stats[0] += 53*bool(buffs.get('raid_strength')) + 16*bool(buffs.get('raid_mark'))
+    stats[1] += 89*bool(buffs.get('raid_grace')) + 16*bool(buffs.get('raid_mark'))
+    stats[14] += 139*bool(buffs.get('raid_shout')) + 133*bool(buffs.get('raid_might'))
+    pseudo[14] += 3*bool(buffs.get('raid_leader'))
+    for i, cle in enumerate(('stone_mh','stone_oh')):
+        if buffs.get(cle,0):
+            r['armes'][i]['min'] += 8
+            r['armes'][i]['max'] += 8
     # Valeurs permanentes saisies par le joueur : pas de présomption de cumul.
     stats[0] += buffs.get('force', 0)
     stats[1] += buffs.get('agilite', 0)
@@ -144,13 +171,17 @@ def appliquer(ids, rogue, boss, buffs=None, phase=1, strict=False):
         id = buffs.get(cle, 0)
         if id not in ENCHANTS_DAGUE:
             raise ValueError('Enchantement non pris en charge.')
-        if id:
+        if id == 1900:
+            r['effets'].append(effet_croise(int(cle=='enchant_oh'),buffs.get('crusader_ppm',1)))
+        elif id:
             ajouter_stats(stats, enchantement(id)['stats'])
     # Conversions communautaires v1.0.39 : rating par 1 point de %.
-    multiplicateur = 1 + buffs.get('kings', 0)/100
+    multiplicateur = 1 + max(buffs.get('kings', 0),10*bool(buffs.get('raid_kings')))/100
+    r['multiplicateur_attributs'] = multiplicateur
     force = (stats[0] + buffs.get('force_base', 0))*multiplicateur
     agi = (stats[1] + buffs.get('agi_base', 0))*multiplicateur
     r['ap'] += force + agi + stats[14]
+    r['stats_equipement'] = {'force':force,'agi':agi,'ap':r['ap'],'hit_rating':stats[17], 'crit_rating':stats[18], 'haste_rating':stats[19], 'arpen':stats[20], 'expertise_rating':stats[21]}
     crit = (agi*0.0345 + stats[18]/14 + pseudo[14])/100
     hit = (stats[17]/10 + pseudo[12])/100
     expertise = (stats[21]/10 + pseudo[27])/100

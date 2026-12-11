@@ -1,9 +1,9 @@
 """Interface locale : HTML généré par Python, aucune dépendance externe."""
 from copy import deepcopy
 from html import escape
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 import math
 import os
 from concurrent.futures import ProcessPoolExecutor
@@ -15,6 +15,8 @@ from threading import Timer
 from moteur import comparer
 from profils import ROGUE, BOSS
 import web_opt
+import jobs
+import json
 
 RACINE = Path(__file__).resolve().parent
 
@@ -197,8 +199,8 @@ def page(valeurs=None, resultats=None, erreur='', secondes=None):
     valeurs = valeurs or {}
     message = f'<p class="error" role="alert">{escape(erreur)}</p>' if erreur else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Elitist Jerks Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><p><a href="/optimiseur">Ouvrir l’optimiseur de builds dagues</a></p><span class="tag">Prototype v0.4</span></header>
-<aside>Modèle expérimental : profils fictifs, rotation Combat simplifiée. Pas de BiS ni de DPS validé en jeu. Les trois spécialisations et les objets réels restent à intégrer. Les pourcentages de combat saisis sont déjà effectifs, après toucher/expertise.</aside>
+<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><p><a href="/optimiseur">Ouvrir l’optimiseur de builds dagues</a></p><span class="tag">Prototype v0.6</span></header>
+<aside>Modèle expérimental : profils fictifs, rotation Combat simplifiée. Pas de BiS ni de DPS validé en jeu. L’optimiseur propose les trois spécialisations et le catalogue d’objets. Les pourcentages de combat saisis sont déjà effectifs, après toucher/expertise.</aside>
 {message}<h2 class="section-title" id="resultats">Résultats</h2>{resultats_html(resultats, secondes)}
 <form action="/simulate#resultats" method="post"><div class="section-head"><h2>Configurations</h2><a href="/">Réinitialiser</a></div><div class="grid">{carte_rogue(valeurs,'a','Profil A · référence')}{carte_rogue(valeurs,'b','Profil B · comparaison')}</div>
 <h2 class="section-title">Rencontres</h2><div class="grid">{carte_boss(valeurs,'x','Boss 1 · standard')}{carte_boss(valeurs,'y','Boss 2 · personnalisable')}</div>
@@ -216,44 +218,80 @@ class Serveur(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def json(self, data, statut=200):
+        self.envoyer(json.dumps(data,ensure_ascii=False), 'application/json; charset=utf-8',statut)
+
+    def autorise(self):
+        # Interface locale uniquement ; refuser les requêtes de sites tiers.
+        return (self.headers.get('Host') in ('127.0.0.1:8765','localhost:8765')
+                and self.headers.get('Origin') in (None,'http://127.0.0.1:8765','http://localhost:8765'))
+
     def do_GET(self):
-        if self.path == '/':
-            self.envoyer(page())
-        elif self.path == '/optimiseur':
-            self.envoyer(web_opt.page())
-        elif self.path == '/style.css':
-            self.envoyer((RACINE/'web'/'style.css').read_bytes(), 'text/css; charset=utf-8')
-        else:
-            self.send_error(404)
+        if not self.autorise():
+            self.send_error(403)
+            return
+        url=urlsplit(self.path)
+        ident=parse_qs(url.query).get('id',[''])[-1]
+        try:
+            if url.path == '/':
+                self.envoyer(page())
+            elif url.path == '/optimiseur':
+                self.envoyer(web_opt.page())
+            elif url.path == '/optimiseur/statut':
+                self.json(jobs.statut(ident))
+            elif url.path == '/optimiseur/resultat':
+                v,r=jobs.resultat(ident)
+                self.envoyer(web_opt.page(v,r))
+            elif url.path in ('/style.css','/jobs.js'):
+                mime='text/css' if url.path.endswith('.css') else 'application/javascript'
+                self.envoyer((RACINE/'web'/url.path[1:]).read_bytes(),mime+'; charset=utf-8')
+            else:
+                self.send_error(404)
+        except ValueError as exc:
+            self.json({'erreur':str(exc)},400)
 
     def do_POST(self):
-        if self.path not in ('/simulate', '/optimiseur'):
+        if not self.autorise():
+            self.send_error(403)
+            return
+        route=urlsplit(self.path).path
+        if route not in ('/simulate','/optimiseur','/optimiseur/demarrer','/optimiseur/arreter'):
             self.send_error(404)
             return
-        valeurs = {}
+        valeurs={}
         try:
             if self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 raise ValueError('Format de formulaire invalide.')
-            taille = int(self.headers.get('Content-Length', '0'))
-            if not 0 < taille <= 32000:
+            taille=int(self.headers.get('Content-Length','0'))
+            if not 0 < taille <= 64000:
                 raise ValueError('Taille de formulaire invalide.')
-            champs = parse_qs(self.rfile.read(taille).decode('utf-8'), max_num_fields=1200)
-            if self.path == '/optimiseur':
-                valeurs = champs
-                self.envoyer(web_opt.page(valeurs, web_opt.calcul(valeurs)))
+            champs=parse_qs(self.rfile.read(taille).decode('utf-8'),max_num_fields=2000)
+            if route=='/optimiseur/demarrer':
+                self.json({'id':jobs.demarrer(champs,web_opt.calcul)},202)
                 return
-            valeurs = {k:v[-1] for k,v in champs.items()}
-            debut = perf_counter()
-            resultats = calculer(valeurs)
-            self.envoyer(page(valeurs, resultats, secondes=perf_counter()-debut))
-        except ValueError as e:
-            html = web_opt.page(valeurs, erreur=str(e)) if self.path == '/optimiseur' else page(valeurs, erreur=str(e))
-            self.envoyer(html, statut=400)
+            if route=='/optimiseur/arreter':
+                jobs.arreter(champs.get('id',[''])[-1])
+                self.json({'ok':True})
+                return
+            if route=='/optimiseur':
+                valeurs=champs
+                self.envoyer(web_opt.page(valeurs,web_opt.calcul(valeurs)))
+                return
+            valeurs={k:v[-1] for k,v in champs.items()}
+            debut=perf_counter()
+            resultats=calculer(valeurs)
+            self.envoyer(page(valeurs,resultats,secondes=perf_counter()-debut))
+        except ValueError as exc:
+            if route in ('/optimiseur/demarrer','/optimiseur/arreter'):
+                self.json({'erreur':str(exc)},400)
+            else:
+                html=web_opt.page(valeurs,erreur=str(exc)) if route=='/optimiseur' else page(valeurs,erreur=str(exc))
+                self.envoyer(html,statut=400)
 
 
 def lancer():
-    adresse = 'http://127.0.0.1:8765/'
-    with HTTPServer(('127.0.0.1',8765), Serveur) as serveur:
+    adresse = 'http://127.0.0.1:8765/optimiseur'
+    with ThreadingHTTPServer(('127.0.0.1',8765), Serveur) as serveur:
         print('Interface locale : '+adresse+' (Ctrl+C pour quitter)')
         Timer(0.5, lambda: webbrowser.open(adresse)).start()
         try:
