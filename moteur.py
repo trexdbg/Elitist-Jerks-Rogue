@@ -3,12 +3,15 @@ import random
 from collections import Counter
 from statistics import mean, stdev
 
+
 def reduction_armure(armure, niveau=60):
     armure = max(0, armure)
     return min(0.75, armure / (armure + 400 + 85 * niveau))
 
+
 def chance_ppm(ppm, vitesse_base):
     return min(1, max(0, ppm * vitesse_base / 60))
+
 
 def jet_melee(rng, table):
     # Une seule table : les critiques occupent la place restante.
@@ -19,9 +22,11 @@ def jet_melee(rng, table):
             return resultat
     return 'normal'
 
+
 def degats_arme(rng, arme, ap, normalisee=False):
     vitesse = arme['normalisation'] if normalisee else arme['vitesse']
     return rng.uniform(arme['min'], arme['max']) + ap * vitesse / 14
+
 
 def simuler(rogue, boss, graine=1):
     rng = random.Random(graine)
