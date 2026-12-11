@@ -141,13 +141,25 @@ def resultats_html(r):
     noms={o['id']:o['name'] for k in EMPLACEMENTS for o in objets(k)}
     h=f'<section class="panel"><h2>Classement expérimental</h2><p>{total} combinaisons théoriques · {rejetes} tirages invalides · {secondes:.2f} s</p>'
     h+='<p>'+ ' → '.join(f'{x["candidats"]} builds × {x["combats"]} combats' for x in hist)+'</p>'
+    h+='<div class="table-wrap"><table id="ranking"><thead><tr><th>Rang</th><th>Spécialisation</th><th>Rotation</th><th>DPS moyen</th><th>IC95 ±</th><th>Écart au premier</th><th>Combats</th></tr></thead><tbody>'
+    top=res[0]['resultat']['dps']
+    for i,x in enumerate(res,1):
+        a=x['resultat']
+        delta=(a['dps']/top-1)*100 if top else 0
+        h+=f'<tr><td>{i}</td><td>{escape(x["talent_nom"])}</td><td>{escape(x["style"])}</td><td>{a["dps"]:.2f}</td><td>{a["marge_95"]:.2f}</td><td>{delta:+.2f}%</td><td>{a["iterations"]}</td></tr>'
+    h+='</tbody></table></div><button type="button" class="secondary" id="export-ranking">Exporter le classement CSV</button><p class="muted">IC95 : précision du DPS moyen, non validation des mécaniques. Les écarts faibles peuvent être du bruit.</p>'
     for i,x in enumerate(res,1):
         a=x['resultat']
         h+=f'<details {"open" if i==1 else ""}><summary>{i}. {a["dps"]:.2f} ± {a["marge_95"]:.2f} DPS | SnD {x["rotation"]} CP | {escape("/".join(x["poisons"]))} | {escape(x.get("talent_nom",""))} / {escape(x.get("style",""))}</summary>'
         h+=f'<p>Finisher à {x["finisher_cp"]} CP · Refresh SnD à {x["refresh"]} s · Rupture : {x["rupture"]} · OH {100*x["oh"]:.0f}%</p>'
         h+='<p>Talents : '+escape(', '.join(f'{k} {v}' for k,v in x['rogue'].get('talents',{}).items() if v))+'</p>'
         h+='<p>Équipement :</p><ul>'+''.join(f'<li>{escape(k)} : {escape(noms.get(id,"Vide"))} ({id})</li>' for k,id in x['ids'].items())+'</ul>'
-        h+='<p>DPS par source : '+escape(', '.join(f'{k}: {d:.2f}' for k,d in a['dps_sources'].items()))+'</p>'
+        h+='<h3>Dégâts par source</h3><div class="damage-chart">'
+        for nom,d in sorted(a['dps_sources'].items(),key=lambda z:-z[1]):
+            pct=100*d/max(a['dps'],1)
+            h+=f'<div><span>{escape(nom)}</span><strong>{d:.1f} DPS · {pct:.1f}%</strong><div class="damage-track"><div style="width:{pct:.2f}%"></div></div></div>'
+        h+='</div>'
+        h+=f'<p>Débiter : {100*a["stats"].get("snd_secondes",0)/x["boss"]["duree"]:.1f}% du combat · Écart type : {a["ecart_type"]:.2f} DPS · Min/max : {a["dps_min"]:.1f}/{a["dps_max"]:.1f}</p>'
         h+=f'<p>AP hors bonus T0 : {x["rogue"]["ap"]:.1f} · Procs set : {a["stats"].get("set_procs",0):.2f} · Énergie set utile : {a["stats"].get("set_energie_utile",0):.2f}</p>'
         actifs=x['buffs']
         conso=[consommable(actifs[k])['name'] for k in ('elixir','food') if actifs.get(k)]
@@ -187,7 +199,7 @@ def page(v=None,r=None,erreur=''):
                 arme=f' | {vv.get("weaponDamageMin",0)}–{vv.get("weaponDamageMax",0)} / {o.get("weaponSpeed",0)}s' if k in ('mh','oh') else ''
                 options.append((o['id'],f'{o["name"]} | ilvl {vv["ilvl"]} | P{o.get("phase","?")}{arme} | {desc}{suffix}'))
         labels={'mh':'Dague main droite','oh':'Dague main gauche','bijou1':'Bijou 1','bijou2':'Bijou 2','bague1':'Bague 1','bague2':'Bague 2'}
-        gear+=f'<div class="gear-slot"><input class="gear-search" type="search" placeholder="Filtrer par nom, stat, ilvl…" aria-label="Filtrer {escape(k)}">{menu(v,k,labels.get(k,k.capitalize()),options,DEFAUTS[k],True)}<small class="selection-count"></small></div>'
+        gear+=f'<div class="gear-slot"><input class="gear-search" type="search" placeholder="Filtrer par nom, stat, ilvl…" aria-label="Filtrer {escape(k)}">{menu(v,k,labels.get(k,k.capitalize()),options,DEFAUTS[k],True)}<small class="selection-count"></small><div class="toolbar"><button type="button" class="secondary pick-visible">Ajouter visibles</button><button type="button" class="secondary pick-none">Vider</button></div></div>'
     base=''.join(champ(v,k,n,d,lo,hi,pas) for k,n,d,lo,hi,pas in (
         ('base_ap','AP nu hors force/agi',180,0,5000,1),('force_base','Force nue',70,0,500,1),
         ('agi_base','Agilité nue',130,0,500,1),('base_crit','Critique nu hors agilité (%)',5,0,100,0.1),
@@ -242,7 +254,7 @@ def page(v=None,r=None,erreur=''):
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Optimiseur Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
 <header><div class="eyebrow">WOW FOREVER / RECHERCHE DE BUILDS</div><h1>Optimiseur <span>dagues</span></h1><a href="/">Comparaison manuelle</a></header>
 <aside>v0.5 expérimental : talents Forever et rotations dagues. Les effets non calculés, les règles de boss et les statistiques de départ restent des hypothèses. Vérifier faction, phase, procs et disponibilité. Aucun classement BiS validé.</aside>
-{err}{resultats_html(r)}<form id="build-form" action="/optimiseur" method="post"><div class="toolbar"><a href="#gear">Équipement</a><a href="#talents">Talents</a><a href="#buffs">Buffs</a><a href="#run">Simulation</a><button type="button" class="secondary" id="save-config">Sauvegarder</button><button type="button" class="secondary" id="load-config">Restaurer</button><span id="save-status"></span></div><h2 class="section-title" id="gear">Équipement candidat</h2><section class="panel fields">{gear}</section>
+{err}{resultats_html(r)}<form id="build-form" action="/optimiseur" method="post"><div class="toolbar"><a href="#gear">Équipement</a><a href="#talents">Talents</a><a href="#buffs">Buffs</a><a href="#run">Simulation</a><button type="button" class="secondary" id="save-config">Sauvegarder</button><button type="button" class="secondary" id="load-config">Restaurer</button><span id="save-status"></span></div><h2 class="section-title" id="gear">Équipement candidat</h2><p class="muted">Ctrl + clic pour sélectionner plusieurs objets (ou les boutons Ajouter visibles / Vider). Chaque emplacement doit avoir au moins un candidat, éventuellement Vide.</p><section class="panel fields">{gear}</section>
 <h2 class="section-title" id="talents">Talents et spécialisations</h2><section class="panel">{talent_html}</section>
 <h2 class="section-title">Personnage et rencontre</h2><section class="panel fields">{base}<label><input type="checkbox" name="front" {"checked" if "front" in v else ""}> Combat de face (parade hypothétique)</label><label><input type="checkbox" name="poison_externe" {"checked" if "poison_externe" in v else ""}> Cible empoisonnée par une autre source</label></section>
 <h2 class="section-title" id="buffs">Buffs et consommables</h2><section class="panel"><p>Sélectionner les buffs de raid ; les champs numériques sont des suppléments hors buffs nommés. Valeurs expérimentales, cumuls à vérifier. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
@@ -305,5 +317,16 @@ form.addEventListener('submit',e=>{{
 }});
 document.getElementById('save-config').onclick=()=>{{try{{localStorage.setItem('ejr-v05',JSON.stringify(snapshot()));document.getElementById('save-status').textContent='Sauvegardé localement';}}catch(e){{alert('Sauvegarde inaccessible');}}}};
 document.getElementById('load-config').onclick=()=>{{try{{const x=localStorage.getItem('ejr-v05');if(x)restore(JSON.parse(x),true);else alert('Aucune sauvegarde');}}catch(e){{alert('Sauvegarde inaccessible');}}}};
+for(const slot of form.querySelectorAll('.gear-slot')){{
+ const select=slot.querySelector('select');
+ slot.querySelector('.pick-visible').onclick=()=>{{for(const o of select.options)if(!o.hidden)o.selected=true;refreshGear();}};
+ slot.querySelector('.pick-none').onclick=()=>{{for(const o of select.options)o.selected=false;refreshGear();}};
+}}
+const exportBtn=document.getElementById('export-ranking');
+if(exportBtn)exportBtn.onclick=()=>{{
+ const rows=[...document.querySelectorAll('#ranking tr')].map(tr=>[...tr.cells].map(td=>'"'+td.textContent.replaceAll('"','""')+'"').join(';'));
+ const url=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\\n')],{{type:'text/csv;charset=utf-8'}}));
+ const a=document.createElement('a');a.href=url;a.download='rogue-classement.csv';a.click();URL.revokeObjectURL(url);
+}};
 checkTalents();refreshGear();
 </script></body></html>'''
