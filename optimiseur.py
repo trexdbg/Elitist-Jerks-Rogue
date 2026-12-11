@@ -50,6 +50,9 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
         ids = dict(zip(EMPLACEMENTS, v))
         cp, pois, oh, variante, (nom_talent,rangs), (style,finisher_cp,refresh,rupture) = v[-6:]
         actifs = dict(base_buffs, **variante)
+        if any(actifs.get(cle,0) and p != 'aucun' for cle,p in zip(('stone_mh','stone_oh'),pois)):
+            rejetes += 1
+            continue
         try:
             r, b, notes = appliquer(ids, rogue, boss, actifs, phase, strict)
         except ValueError:
