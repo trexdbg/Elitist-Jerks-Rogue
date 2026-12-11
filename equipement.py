@@ -120,6 +120,15 @@ def appliquer(ids, rogue, boss, buffs=None, phase=1, strict=False):
     for id, n in sets.items():
         if (id == 184 and n >= 3) or (id == 1676 and n >= 2) or (id not in (184, 1676) and n >= 2):
             avertissements.append(f'Set {id} ({n} pièces) : seuls T0 3/5p et T0.5 4p sont calculés.')
+    # Buffs nommés : valeurs de travail configurables via les suppléments manuels.
+    stats[0] += 53*bool(buffs.get('raid_strength')) + 16*bool(buffs.get('raid_mark'))
+    stats[1] += 89*bool(buffs.get('raid_grace')) + 16*bool(buffs.get('raid_mark'))
+    stats[14] += 139*bool(buffs.get('raid_shout')) + 133*bool(buffs.get('raid_might'))
+    pseudo[14] += 3*bool(buffs.get('raid_leader'))
+    for i, cle in enumerate(('stone_mh','stone_oh')):
+        if buffs.get(cle,0):
+            r['armes'][i]['min'] += 8
+            r['armes'][i]['max'] += 8
     # Valeurs permanentes saisies par le joueur : pas de présomption de cumul.
     stats[0] += buffs.get('force', 0)
     stats[1] += buffs.get('agilite', 0)
@@ -147,7 +156,7 @@ def appliquer(ids, rogue, boss, buffs=None, phase=1, strict=False):
         if id:
             ajouter_stats(stats, enchantement(id)['stats'])
     # Conversions communautaires v1.0.39 : rating par 1 point de %.
-    multiplicateur = 1 + buffs.get('kings', 0)/100
+    multiplicateur = 1 + max(buffs.get('kings', 0),10*bool(buffs.get('raid_kings')))/100
     force = (stats[0] + buffs.get('force_base', 0))*multiplicateur
     agi = (stats[1] + buffs.get('agi_base', 0))*multiplicateur
     r['ap'] += force + agi + stats[14]
