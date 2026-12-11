@@ -73,3 +73,7 @@ Interface : jusqu'à 20 000 combats par scénario (80 000 au total), 1 à 4 proc
 ## Catalogue Rogue dagues
 
 567 objets rares/épiques, ilvl > 50, cuir pour les pièces d'armure, filtre DPS physique, 45 dagues. Les effets incertains sont identifiés, les objets ambigus sont hors catalogue actif. Buffs, consommables et enchantements importés. [Catalogue et limites](docs/catalogue_equipement.md). Le catalogue n'est pas encore relié à un sélecteur d'équipement complet.
+
+## Optimiseur v0.4
+
+Depuis l'interface locale, ouvrir **Optimiseur de builds dagues**. Sélection des objets par emplacement, buffs permanents, consommables, enchantements statiques, recherche progressive et parallèle. [Documentation et limites](docs/optimiseur_v04.md). Classement partiel (effets manquants signalés), pas un BiS validé.

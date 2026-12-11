@@ -1,0 +1,90 @@
+"""Recherche progressive et reproductible sur les combinaisons sélectionnées."""
+import random
+from concurrent.futures import ProcessPoolExecutor
+from copy import deepcopy
+from itertools import product
+from math import prod
+from multiprocessing import get_context
+
+from equipement import EMPLACEMENTS, appliquer
+from moteur import comparer
+
+
+def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
+            poisons=(('instant', 'deadly'), ('deadly', 'instant'), ('instant', 'instant')),
+            talents=(1.0,), limite=400, graine=0, phase=1, strict=False):
+    """Énumérer si petit espace, échantillonner sans doublon si trop grand."""
+    axes = [tuple(dict.fromkeys(choix.get(k, (0,)))) for k in EMPLACEMENTS]
+    axes += [tuple(dict.fromkeys(rotations)), tuple(dict.fromkeys(poisons)),
+             tuple(dict.fromkeys(talents))]
+    if limite < 1 or any(not a for a in axes):
+        raise ValueError('Espace de recherche vide.')
+    total = prod(map(len, axes))
+    rng = random.Random(graine)
+    if total <= limite:
+        combinaisons = product(*axes)
+    else:
+        # Tirer des indices uniques, sans matérialiser le produit cartésien.
+        def echantillon():
+            vus = set()
+            while len(vus) < min(total, limite*20):
+                index = rng.randrange(total)
+                if index in vus:
+                    continue
+                vus.add(index)
+                valeurs = []
+                for a in reversed(axes):
+                    index, i = divmod(index, len(a))
+                    valeurs.append(a[i])
+                yield tuple(reversed(valeurs))
+        combinaisons = echantillon()
+    builds, rejetes = [], 0
+    for v in combinaisons:
+        ids = dict(zip(EMPLACEMENTS, v))
+        cp, pois, oh = v[-3:]
+        try:
+            r, b, notes = appliquer(ids, rogue, boss, buffs, phase, strict)
+        except ValueError:
+            rejetes += 1
+            continue
+        r.update(snd=cp > 0, snd_cp=cp, offhand=oh)
+        for a, p in zip(r['armes'], pois):
+            a['poison'] = p
+        builds.append({'ids': ids, 'rotation': cp, 'poisons': pois, 'oh': oh,
+                       'rogue': r, 'boss': b, 'notes': notes, 'buffs': buffs})
+        if len(builds) >= limite:
+            break
+    if not builds:
+        raise ValueError('Aucune combinaison valide. Vérifier les mains, uniques, phases ou effets non intégrés.')
+    return builds, total, rejetes
+
+
+def evaluer(tache):
+    build, n, graine = tache
+    return dict(build, resultat=comparer(build['rogue'], build['boss'], n, graine))
+
+
+def optimiser(builds, plan=((500, 40), (5000, 5), (20000, 5)), coeurs=4, graine=0):
+    """Top N par étape. Nouvelles graines à chaque étape ; pas une preuve de BiS."""
+    if not builds or coeurs < 1 or not plan or any(n < 2 or k < 1 for n, k in plan):
+        raise ValueError('Plan invalide.')
+    retenus = builds
+    historique = []
+    pool = ProcessPoolExecutor(max_workers=coeurs, mp_context=get_context('spawn')) if coeurs > 1 else None
+    try:
+        for n, k in plan:
+            taches = [(build, n, graine) for build in retenus]
+            resultats = pool.map(evaluer, taches) if pool else map(evaluer, taches)
+            notes = []
+            for i, result in enumerate(resultats, 1):
+                notes.append(result)
+                if i % 10 == 0 or i == len(taches):
+                    print(f'{n} combats/build : {i}/{len(taches)}', flush=True)
+            notes.sort(key=lambda x: x['resultat']['dps'], reverse=True)
+            historique.append({'candidats': len(notes), 'combats': n, 'retenus': min(k, len(notes))})
+            retenus = notes[:k]
+            graine += n
+        return retenus, historique
+    finally:
+        if pool:
+            pool.shutdown()

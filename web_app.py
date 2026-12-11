@@ -14,6 +14,7 @@ from threading import Timer
 
 from moteur import comparer
 from profils import ROGUE, BOSS
+import web_opt
 
 RACINE = Path(__file__).resolve().parent
 
@@ -196,7 +197,7 @@ def page(valeurs=None, resultats=None, erreur='', secondes=None):
     valeurs = valeurs or {}
     message = f'<p class="error" role="alert">{escape(erreur)}</p>' if erreur else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Elitist Jerks Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><span class="tag">Prototype v0.3</span></header>
+<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><p><a href="/optimiseur">Ouvrir l’optimiseur de builds dagues</a></p><span class="tag">Prototype v0.4</span></header>
 <aside>Modèle expérimental : profils fictifs, rotation Combat simplifiée. Pas de BiS ni de DPS validé en jeu. Les trois spécialisations et les objets réels restent à intégrer. Les pourcentages de combat saisis sont déjà effectifs, après toucher/expertise.</aside>
 {message}<h2 class="section-title" id="resultats">Résultats</h2>{resultats_html(resultats, secondes)}
 <form action="/simulate#resultats" method="post"><div class="section-head"><h2>Configurations</h2><a href="/">Réinitialiser</a></div><div class="grid">{carte_rogue(valeurs,'a','Profil A · référence')}{carte_rogue(valeurs,'b','Profil B · comparaison')}</div>
@@ -218,13 +219,15 @@ class Serveur(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == '/':
             self.envoyer(page())
+        elif self.path == '/optimiseur':
+            self.envoyer(web_opt.page())
         elif self.path == '/style.css':
             self.envoyer((RACINE/'web'/'style.css').read_bytes(), 'text/css; charset=utf-8')
         else:
             self.send_error(404)
 
     def do_POST(self):
-        if self.path != '/simulate':
+        if self.path not in ('/simulate', '/optimiseur'):
             self.send_error(404)
             return
         valeurs = {}
@@ -234,12 +237,18 @@ class Serveur(BaseHTTPRequestHandler):
             taille = int(self.headers.get('Content-Length', '0'))
             if not 0 < taille <= 32000:
                 raise ValueError('Taille de formulaire invalide.')
-            valeurs = {k:v[-1] for k,v in parse_qs(self.rfile.read(taille).decode('utf-8'), max_num_fields=200).items()}
+            champs = parse_qs(self.rfile.read(taille).decode('utf-8'), max_num_fields=1200)
+            if self.path == '/optimiseur':
+                valeurs = champs
+                self.envoyer(web_opt.page(valeurs, web_opt.calcul(valeurs)))
+                return
+            valeurs = {k:v[-1] for k,v in champs.items()}
             debut = perf_counter()
             resultats = calculer(valeurs)
             self.envoyer(page(valeurs, resultats, secondes=perf_counter()-debut))
         except ValueError as e:
-            self.envoyer(page(valeurs, erreur=str(e)), statut=400)
+            html = web_opt.page(valeurs, erreur=str(e)) if self.path == '/optimiseur' else page(valeurs, erreur=str(e))
+            self.envoyer(html, statut=400)
 
 
 def lancer():
