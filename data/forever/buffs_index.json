@@ -1,0 +1,391 @@
+[
+  {
+    "group": "Raid",
+    "field": "arcane_intellect",
+    "spellId": 10157,
+    "category": "StatBuff"
+  },
+  {
+    "group": "Raid",
+    "field": "prayer_of_spirit",
+    "spellId": 27681,
+    "category": "StatBuff"
+  },
+  {
+    "group": "Raid",
+    "field": "mark_of_the_wild",
+    "spellId": 9885
+  },
+  {
+    "group": "Raid",
+    "field": "power_word_fortitude",
+    "spellId": 10938,
+    "category": "StatBuff"
+  },
+  {
+    "group": "Raid",
+    "field": "shadow_protection",
+    "spellId": 10958
+  },
+  {
+    "group": "Raid",
+    "field": "fire_resistance_aura",
+    "spellId": 19900,
+    "category": "FireResistanceAura"
+  },
+  {
+    "group": "Raid",
+    "field": "frost_resistance_aura",
+    "spellId": 19898,
+    "category": "FrostResistanceAura"
+  },
+  {
+    "group": "Raid",
+    "field": "shadow_resistance_aura",
+    "spellId": 19896,
+    "category": "ShadowResistanceAura"
+  },
+  {
+    "group": "Raid",
+    "field": "fire_resistance_totem",
+    "spellId": 10535
+  },
+  {
+    "group": "Raid",
+    "field": "frost_resistance_totem",
+    "spellId": 10477
+  },
+  {
+    "group": "Raid",
+    "field": "nature_resistance_totem",
+    "spellId": 10599
+  },
+  {
+    "group": "Raid",
+    "field": "strength_of_earth_totem",
+    "spellId": 10441,
+    "category": "StrengthOfEarthTotem"
+  },
+  {
+    "group": "Raid",
+    "field": "grace_of_air_totem",
+    "spellId": 10626,
+    "category": "GraceOfAirTotem"
+  },
+  {
+    "group": "Raid",
+    "field": "windfury_totem",
+    "spellId": 10612,
+    "category": "WindfuryTotem"
+  },
+  {
+    "group": "Raid",
+    "field": "flametongue_totem",
+    "spellId": 15036,
+    "category": "FlametongueTotem"
+  },
+  {
+    "group": "Raid",
+    "field": "battle_shout",
+    "spellId": 11551,
+    "category": "BattleShout"
+  },
+  {
+    "group": "Raid",
+    "field": "trueshot_aura",
+    "spellId": 20906
+  },
+  {
+    "group": "Raid",
+    "field": "furious_howl",
+    "spellId": 24597,
+    "category": "BattleShout"
+  },
+  {
+    "group": "Raid",
+    "field": "aspect_of_the_wild",
+    "spellId": 20190
+  },
+  {
+    "group": "Raid",
+    "field": "leader_of_the_pack",
+    "spellId": 24932,
+    "category": "RaidCrit"
+  },
+  {
+    "group": "Raid",
+    "field": "moonkin_aura",
+    "spellId": 24907,
+    "category": "RaidCrit"
+  },
+  {
+    "group": "Party",
+    "field": "blood_pact",
+    "spellId": 11767,
+    "category": "BloodPact"
+  },
+  {
+    "group": "Party",
+    "field": "devotion_aura",
+    "spellId": 10293,
+    "category": "DevotionAura"
+  },
+  {
+    "group": "Party",
+    "field": "mana_spring_totem",
+    "spellId": 10494,
+    "category": "ManaSpringTotem"
+  },
+  {
+    "group": "Party",
+    "field": "mana_tide_totems",
+    "spellId": 1325257,
+    "category": "ManaTideTotem"
+  },
+  {
+    "group": "Party",
+    "field": "retribution_aura",
+    "spellId": 10301,
+    "category": "RetributionAura"
+  },
+  {
+    "group": "Party",
+    "field": "retribution_aura_spell_power"
+  },
+  {
+    "group": "Party",
+    "field": "concentration_aura",
+    "spellId": 19746,
+    "category": "ConcentrationAura"
+  },
+  {
+    "group": "Party",
+    "field": "atiesh_mage",
+    "spellId": 28142
+  },
+  {
+    "group": "Party",
+    "field": "atiesh_warlock",
+    "spellId": 28143
+  },
+  {
+    "group": "Party",
+    "field": "atiesh_druid",
+    "spellId": 28145
+  },
+  {
+    "group": "Party",
+    "field": "atiesh_priest",
+    "spellId": 28144
+  },
+  {
+    "group": "Party",
+    "field": "stoneskin_totem",
+    "spellId": 10405,
+    "category": "StoneskinTotem"
+  },
+  {
+    "group": "Party",
+    "field": "darkspear",
+    "spellId": 16939,
+    "category": "Darkspear"
+  },
+  {
+    "group": "Party",
+    "field": "admirals_hat",
+    "spellId": 12022,
+    "category": "AdmiralsHat"
+  },
+  {
+    "group": "Party",
+    "field": "dark_inspiration",
+    "spellId": 1326168,
+    "category": "DarkInspiration"
+  },
+  {
+    "group": "Party",
+    "field": "headmasters_charge",
+    "spellId": 18264,
+    "category": "HeadmastersCharge"
+  },
+  {
+    "group": "Individual",
+    "field": "greater_blessing_of_kings",
+    "spellId": 25898
+  },
+  {
+    "group": "Individual",
+    "field": "greater_blessing_of_might",
+    "spellId": 25782
+  },
+  {
+    "group": "Individual",
+    "field": "greater_blessing_of_wisdom",
+    "spellId": 25894
+  },
+  {
+    "group": "Individual",
+    "field": "greater_blessing_of_salvation"
+  },
+  {
+    "group": "Individual",
+    "field": "greater_blessing_of_light"
+  },
+  {
+    "group": "Individual",
+    "field": "innervates",
+    "spellId": 29166,
+    "category": "Innervate"
+  },
+  {
+    "group": "Individual",
+    "field": "power_infusions",
+    "spellId": 10060,
+    "category": "PowerInfusion"
+  },
+  {
+    "group": "Individual",
+    "field": "thorns",
+    "spellId": 9910,
+    "category": "Thorns"
+  },
+  {
+    "group": "Individual",
+    "field": "thorns_spell_power"
+  },
+  {
+    "group": "Debuffs",
+    "field": "hunters_mark",
+    "spellId": 14325,
+    "category": "HuntersMark"
+  },
+  {
+    "group": "Debuffs",
+    "field": "judgement_of_the_crusader",
+    "spellId": 20303,
+    "category": "Judgement of the Crusader"
+  },
+  {
+    "group": "Debuffs",
+    "field": "judgement_of_light",
+    "spellId": 20346
+  },
+  {
+    "group": "Debuffs",
+    "field": "judgement_of_wisdom",
+    "spellId": 20355
+  },
+  {
+    "group": "Debuffs",
+    "field": "curse_of_elements",
+    "spellId": 1311680,
+    "category": "CurseOfElements"
+  },
+  {
+    "group": "Debuffs",
+    "field": "curse_of_recklessness",
+    "spellId": 11717,
+    "category": "MinorArmorReduction"
+  },
+  {
+    "group": "Debuffs",
+    "field": "faerie_fire",
+    "spellId": 9907,
+    "category": "MinorArmorReduction"
+  },
+  {
+    "group": "Debuffs",
+    "field": "expose_armor",
+    "spellId": 11198,
+    "category": "MajorArmorReduction"
+  },
+  {
+    "group": "Debuffs",
+    "field": "sunder_armor",
+    "spellId": 11597,
+    "category": "MajorArmorReduction"
+  },
+  {
+    "group": "Debuffs",
+    "field": "gift_of_arthas",
+    "spellId": 11374,
+    "category": "GiftOfArthasAura"
+  },
+  {
+    "group": "Debuffs",
+    "field": "demoralizing_roar",
+    "spellId": 9898,
+    "category": "Demoralizing"
+  },
+  {
+    "group": "Debuffs",
+    "field": "demoralizing_shout",
+    "spellId": 11556,
+    "category": "Demoralizing"
+  },
+  {
+    "group": "Debuffs",
+    "field": "thunder_clap",
+    "spellId": 11581,
+    "category": "AtkSpdReduction"
+  },
+  {
+    "group": "Debuffs",
+    "field": "insect_swarm",
+    "spellId": 24977,
+    "category": "HitChanceReduction"
+  },
+  {
+    "group": "Debuffs",
+    "field": "scorpid_sting",
+    "spellId": 3043,
+    "category": "HitChanceReduction"
+  },
+  {
+    "group": "Debuffs",
+    "field": "hex_of_weakness",
+    "spellId": 19285,
+    "category": "Demoralizing"
+  },
+  {
+    "group": "Debuffs",
+    "field": "demoralizing_screech",
+    "spellId": 24579,
+    "category": "Demoralizing"
+  },
+  {
+    "group": "Debuffs",
+    "field": "curse_of_weakness",
+    "spellId": 11708,
+    "category": "CurseOfWeakness"
+  },
+  {
+    "group": "Debuffs",
+    "field": "dust_cloud",
+    "spellId": 1265904,
+    "category": "MinorArmorReduction"
+  },
+  {
+    "group": "Debuffs",
+    "field": "armor_shatter",
+    "spellId": 16928,
+    "category": "MinorArmorReduction"
+  },
+  {
+    "group": "Debuffs",
+    "field": "vindication",
+    "spellId": 440667,
+    "category": "Demoralizing"
+  },
+  {
+    "group": "Debuffs",
+    "field": "thunderfury",
+    "spellId": 21992
+  },
+  {
+    "group": "Debuffs",
+    "field": "puncture_armor",
+    "spellId": 17315,
+    "category": "MinorArmorReduction"
+  }
+]

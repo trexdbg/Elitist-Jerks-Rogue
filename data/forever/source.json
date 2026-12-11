@@ -1,0 +1,18 @@
+{
+  "repository": "wowsims/forever",
+  "tag": "v1.0.39",
+  "db_blob_sha": "c11e42619eb33571a36300a22eab4eaaebe5b2dc",
+  "source": "https://github.com/wowsims/forever/blob/v1.0.39/assets/database/db.json",
+  "date": "2026-12-11",
+  "license": "MIT (WoWSims repository; Blizzard game data remains third-party)",
+  "counts": {
+    "upstream_items": 7836,
+    "filtered_items": 3563,
+    "daggers": 166,
+    "consumables": 434,
+    "enchants": 248,
+    "buffs_index": 69
+  },
+  "filter": "classAllowlist empty or includes Rogue=4; reqLvl <= 60 or missing; armor <= leather; melee dagger only, ranged bow/crossbow/gun/thrown; all phases retained; no claim of current availability",
+  "note": "Raw records preserved. Stats enum from proto/common.proto, not Classic; no ranking. Random suffixes, race restrictions and phase availability still need validation."
+}
