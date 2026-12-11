@@ -105,6 +105,10 @@ def simuler(rogue, boss, graine=1):
                 degats[nom] += rng.uniform(e['minimum'],e['maximum'])*mult
                 stats[nom+'_hits'] += 1
             return
+        if e['type']=='felstriker':
+            # Une même aura, même si deux Felstriker peuvent déclencher le buff.
+            deja=next((x for x in actifs if x['type']=='felstriker' and x['fin']!=inf),None)
+            if deja is not None: e=deja
         if e['fin'] == inf:
             if e['type']=='felstriker': felstriker += 1
             if e['type']=='stats':
@@ -253,7 +257,7 @@ def simuler(rogue, boss, graine=1):
                 stats['hors_melee_secondes']+=min(pause,duree-t)
         for e in actifs:
             if e['fin'] <= t: expirer(e)
-        if melee and partage <= t:
+        if actifs and melee and partage <= t:
             for e in actifs:
                 if 'cd' not in e or e['pret']>t: continue
                 if e['type']=='energy' and energie>rogue['energie_max']-e['valeur']: continue
