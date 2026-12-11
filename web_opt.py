@@ -22,7 +22,8 @@ DEFAUTS = {
     'distance': [12651],
 }
 POISONS = {'id': ('instant', 'deadly'), 'di': ('deadly', 'instant'),
-           'ii': ('instant', 'instant'), 'dd': ('deadly', 'deadly')}
+           'ii': ('instant', 'instant'), 'dd': ('deadly', 'deadly'), 'in': ('instant','aucun'), 'ni': ('aucun','instant'), 'dn': ('deadly','aucun'), 'nd': ('aucun','deadly'), 'nn': ('aucun','aucun')}
+RAID = {'raid_strength':'Strength of Earth (+53 force)', 'raid_grace':'Grace of Air (+89 agilité)', 'raid_mark':'Mark of the Wild (+16 force et agilité)', 'raid_shout':'Battle Shout (+139 AP)', 'raid_might':'Blessing of Might (+133 AP)', 'raid_leader':'Leader of the Pack (+3% crit)', 'raid_kings':'Blessing of Kings (+10% attributs)'}
 
 
 def entier(v, cle, d, lo, hi):
@@ -70,8 +71,8 @@ def calcul(v):
             or any(x not in (0,1) for x in bleeds)):
             raise ValueError('Priorité invalide.')
         politiques = list(product(styles,finishers,refreshs,map(bool,bleeds)))
-    except (ValueError, KeyError):
-        raise ValueError('Sélection invalide.')
+    except KeyError:
+        raise ValueError('Sélection inconnue.')
     if any(x not in (0, 1, 2, 3, 4, 5) for x in rotations) or any(x not in (0.5, 1.0) for x in talents):
         raise ValueError('Rotation ou talent invalide.')
     r, b = deepcopy(ROGUE), deepcopy(BOSS)
@@ -87,6 +88,7 @@ def calcul(v):
     buffs = {k: nombre(v,k,d,0,hi) for k,d,hi in (
         ('force_base',70,500),('agi_base',130,500),('force',0,500),('agilite',0,500),
         ('ap',0,2000),('crit',0,50),('hit',0,50),('haste',0,100),('kings',0,20))}
+    buffs.update({k: entier(v,k,0,0,1) for k in RAID})
     buffs['zone'] = entier(v,'zone',0,0,999999)
     r['set_mode'] = v.get('set_mode',['ppm'])[-1]
     if r['set_mode'] not in ('ppm','fixe'):
@@ -94,7 +96,7 @@ def calcul(v):
     r['set_ppm'] = nombre(v,'set_ppm',.8,0,10)
     r['set_chance'] = nombre(v,'set_chance',2,0,100)/100
     categories = {'elixir':ELIXIRS,'food':NOURRITURES,'enchant_mh':ENCHANTS_DAGUE,
-                  'enchant_oh':ENCHANTS_DAGUE,'frenzy':(0,1),'tea':(0,1)}
+                  'enchant_oh':ENCHANTS_DAGUE,'frenzy':(0,1),'tea':(0,1),'stone_mh':(0,1),'stone_oh':(0,1)}
     try:
         axes = [tuple(dict.fromkeys(int(x) for x in v.get(k,['0']))) for k in categories]
     except (ValueError,TypeError):
@@ -104,14 +106,14 @@ def calcul(v):
     buffs['variantes'] = [dict(zip(categories, a)) for a in product(*axes)]
     graine = entier(v,'graine',0,0,2147483647)
     builds,total,rejetes = generer(choix,r,b,buffs,rotations,poisons,talents,
-                                   entier(v,'limite',400,1,2000),graine,phase,'strict' in v,
+                                   entier(v,'limite',120,1,2000),graine,phase,'strict' in v,
                                    builds_talents=builds_talents,politiques=politiques)
-    n1 = entier(v,'n1',500,10,20000)
-    n2 = entier(v,'n2',5000,10,20000)
-    n3 = entier(v,'n3',20000,10,20000)
+    n1 = entier(v,'n1',100,10,20000)
+    n2 = entier(v,'n2',500,10,20000)
+    n3 = entier(v,'n3',2000,10,20000)
     if not n1 <= n2 <= n3:
         raise ValueError('Les nombres de combats doivent être croissants.')
-    k1 = entier(v,'k1',40,1,100)
+    k1 = entier(v,'k1',24,1,100)
     k2 = entier(v,'k2',5,1,20)
     if k2 > k1:
         raise ValueError('Le nombre de finalistes doit être inférieur au nombre de présélectionnés.')
@@ -153,7 +155,9 @@ def resultats_html(r):
             conso.append('Major Frenzy Potion')
         if actifs.get('tea'):
             conso.append('Thistle Tea')
-        h+='<p>Consommables : '+escape(', '.join(conso) or 'Aucun')+'</p>'
+        conso += [n for k,n in RAID.items() if actifs.get(k)]
+        conso += [n for k,n in [('stone_mh','Pierre MH'),('stone_oh','Pierre OH')] if actifs.get(k)]
+        h+='<p>Consommables et raid : '+escape(', '.join(conso) or 'Aucun')+'</p>'
         h+=f'<p>Enchantements MH/OH : {actifs.get("enchant_mh",0)} / {actifs.get("enchant_oh",0)} · Potions : {a["stats"].get("frenzy_uses",0):.2f} · Thé : {a["stats"].get("tea_uses",0):.2f} · Énergie thé utile : {a["stats"].get("tea_utile",0):.2f}</p>'
         if x['notes']:
             h+='<p class="error">Effets non calculés / conditions : '+escape('; '.join(x['notes']))+'</p>'
@@ -193,12 +197,15 @@ def page(v=None,r=None,erreur=''):
         ('force','Force raid',500),('agilite','Agilité raid',500),('ap','AP raid',2000),
         ('crit','Critique raid (%)',50),('hit','Toucher mêlée raid (%)',50),
         ('haste','Hâte raid (%)',100),('kings','Multiplicateur attributs (%)',20)))
+    raid+=''.join(menu(v,k,n,[(0,'Non'),(1,'Oui')],[0]) for k,n in RAID.items())
     conso=menu(v,'elixir','Un élixir/flacon (cumul conservateur)',[(0,'Aucun')]+[(id,consommable(id)['name']) for id in ELIXIRS if id],[0],True)
     conso+=menu(v,'food','Nourriture',[(0,'Aucune')]+[(id,consommable(id)['name']) for id in NOURRITURES if id],[0],True)
     conso+=champ(v,'zone','Zone ID (flacons conditionnels)',0,0,999999)
     for k in ('enchant_mh','enchant_oh'):
         conso+=menu(v,k,k,[(0,'Aucun'),(2563,'+15 force'),(2564,'+15 agilité')],[0],True)
     conso+=menu(v,'frenzy','Major Frenzy Potion',[(0,'Non'),(1,'Oui : +80 AP / 30s')],[0],True)
+    for k,n in [('stone_mh','Pierre main droite'),('stone_oh','Pierre main gauche')]:
+        conso+=menu(v,k,n,[(0,'Aucune'),(1,'Dense Sharpening Stone +8')],[0],True)
     conso+=menu(v,'tea','Thistle Tea',[(0,'Non'),(1,'Oui : +100 énergie')],[0],True)
     param=menu(v,'phase','Phase maximum',[(1,'Phase 1'),(2,'Phase 1 + 2')],[1])
     param+=menu(v,'rotation','Slice and Dice (CP, 0 = désactivé)',[(i,str(i)) for i in range(6)],[1,3,5],True)
@@ -211,9 +218,9 @@ def page(v=None,r=None,erreur=''):
     param+=champ(v,'set_ppm','Taux PPM par main',.8,0,10,.01)
     param+=champ(v,'set_chance','Chance fixe (%)',2,0,100,.1)
     param+=''.join(champ(v,k,n,d,lo,hi) for k,n,d,lo,hi in (
-        ('limite','Maximum de builds explorés',400,1,2000),('n1','Combats étape 1',500,10,20000),
-        ('k1','Présélectionnés',40,1,100),('n2','Combats étape 2',5000,10,20000),
-        ('k2','Finalistes',5,1,20),('n3','Combats étape 3',20000,10,20000),
+        ('limite','Maximum de builds explorés',120,1,2000),('n1','Combats étape 1',100,10,20000),
+        ('k1','Présélectionnés',24,1,100),('n2','Combats étape 2',500,10,20000),
+        ('k2','Finalistes',5,1,20),('n3','Combats étape 3',2000,10,20000),
         ('coeurs','Processus CPU',min(4,os.cpu_count() or 1),1,4),('graine','Graine',0,0,2147483647)))
     talent_html=menu(v,'specs','Builds à comparer',[('combat','Combat dagues'),('assassination','Assassination Mutilate'),('subtlety','Subtlety Hemorrhage'),('custom','Personnalisé : 51 points')],['combat','assassination','subtlety'],True)
     talent_html+='<p id="talent-total" aria-live="polite"></p><div class="toolbar">'
@@ -238,7 +245,7 @@ def page(v=None,r=None,erreur=''):
 {err}{resultats_html(r)}<form id="build-form" action="/optimiseur" method="post"><div class="toolbar"><a href="#gear">Équipement</a><a href="#talents">Talents</a><a href="#buffs">Buffs</a><a href="#run">Simulation</a><button type="button" class="secondary" id="save-config">Sauvegarder</button><button type="button" class="secondary" id="load-config">Restaurer</button><span id="save-status"></span></div><h2 class="section-title" id="gear">Équipement candidat</h2><section class="panel fields">{gear}</section>
 <h2 class="section-title" id="talents">Talents et spécialisations</h2><section class="panel">{talent_html}</section>
 <h2 class="section-title">Personnage et rencontre</h2><section class="panel fields">{base}<label><input type="checkbox" name="front" {"checked" if "front" in v else ""}> Combat de face (parade hypothétique)</label><label><input type="checkbox" name="poison_externe" {"checked" if "poison_externe" in v else ""}> Cible empoisonnée par une autre source</label></section>
-<h2 class="section-title" id="buffs">Buffs et consommables</h2><section class="panel"><p>Sommes de buffs permanents après vérification des cumuls. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
+<h2 class="section-title" id="buffs">Buffs et consommables</h2><section class="panel"><p>Sélectionner les buffs de raid ; les champs numériques sont des suppléments hors buffs nommés. Valeurs expérimentales, cumuls à vérifier. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
 <h2 class="section-title" id="run">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><button type="submit">Rechercher les meilleurs builds</button></section>
 <p class="muted">Calcul local potentiellement long. Progression affichée dans la console Python. Ne pas fermer la console. L'échantillonnage et les éliminations sont heuristiques.</p></form></main>
 <script>
