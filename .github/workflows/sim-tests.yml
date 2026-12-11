@@ -1,0 +1,20 @@
+name: Rogue simulator tests
+on:
+  push:
+    branches: [main, v05-talents-interface]
+  pull_request:
+jobs:
+  tests:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: python -m compileall -q .
+      - run: python -m unittest discover -v
+      - run: python benchmark_v05.py
