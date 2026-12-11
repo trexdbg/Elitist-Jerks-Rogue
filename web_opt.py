@@ -25,7 +25,7 @@ DEFAUTS = {
 }
 POISONS = {'id': ('instant', 'deadly'), 'di': ('deadly', 'instant'),
            'ii': ('instant', 'instant'), 'dd': ('deadly', 'deadly'), 'in': ('instant','aucun'), 'ni': ('aucun','instant'), 'dn': ('deadly','aucun'), 'nd': ('aucun','deadly'), 'nn': ('aucun','aucun')}
-RAID = {'raid_strength':'Strength of Earth (+53 force)', 'raid_grace':'Grace of Air (+89 agilité)', 'raid_mark':'Mark of the Wild (+16 force et agilité)', 'raid_shout':'Battle Shout (+139 AP)', 'raid_might':'Blessing of Might (+133 AP)', 'raid_leader':'Leader of the Pack (+3% crit)', 'raid_kings':'Blessing of Kings (+10% attributs)'}
+RAID = {'raid_strength':'Strength of Earth (+53 force)', 'raid_grace':'Grace of Air (+89 agilité)', 'raid_mark':'Mark of the Wild (+16 force et agilité)', 'raid_shout':'Battle Shout (+139 AP)', 'raid_might':'Blessing of Might (+133 AP)', 'raid_leader':'Leader of the Pack (+3% crit)', 'raid_kings':'Blessing of Kings (+10% attributs)','raid_windfury':'Windfury Totem (expérimental)'}
 
 
 def entier(v, cle, d, lo, hi):
@@ -86,6 +86,8 @@ def calcul(v, progress=None):
     b['famille'] = v.get('famille',['autre'])[-1]
     if b['famille'] not in ('autre','orc','dwarf'): raise ValueError('Famille de cible inconnue.')
     b['fire'] = nombre(v,'fire',100,0,100)/100
+    b['cibles'] = entier(v,'cibles',1,1,2)
+    b['armure_secondaire'] = nombre(v,'armure_secondaire',2500,0,50000)
     b['cycle'] = entier(v,'cycle',30,1,600)
     b['pause'] = entier(v,'pause',0,0,599)
     if b['pause'] >= b['cycle']: raise ValueError('La pause doit être inférieure au cycle.')
@@ -100,6 +102,9 @@ def calcul(v, progress=None):
     buffs.update({k: entier(v,k,0,0,1) for k in RAID})
     buffs['zone'] = entier(v,'zone',0,0,999999)
     buffs['crusader_ppm'] = nombre(v,'crusader_ppm',1,0,5)
+    buffs['wf_ap'] = nombre(v,'wf_ap',315,0,2000)
+    buffs['wf_chance'] = nombre(v,'wf_chance',20,0,100)
+    buffs['wf_icd'] = nombre(v,'wf_icd',.1,0,10)
     r['set_mode'] = v.get('set_mode',['ppm'])[-1]
     if r['set_mode'] not in ('ppm','fixe'):
         raise ValueError('Modèle de proc inconnu.')
@@ -184,6 +189,8 @@ def resultats_html(r):
         conso += [n for k,n in [('stone_mh','Pierre MH'),('stone_oh','Pierre OH')] if actifs.get(k)]
         h+='<p>Consommables et raid : '+escape(', '.join(conso) or 'Aucun')+'</p>'
         h+=f'<p>Enchantements MH/OH : {actifs.get("enchant_mh",0)} / {actifs.get("enchant_oh",0)} · Potions : {a["stats"].get("frenzy_uses",0):.2f} · Thé : {a["stats"].get("tea_uses",0):.2f} · Énergie thé utile : {a["stats"].get("tea_utile",0):.2f}</p>'
+        secondaire=a['dps_sources'].get('Blade Flurry (cible secondaire)',0)
+        h+=f'<p>DPS cible principale : {a["dps"]-secondaire:.2f} · DPS secondaire : {secondaire:.2f}</p>'
         gearstats=x['rogue'].get('stats_equipement',{})
         h+='<p>Stats équipement : '+escape(' · '.join(f'{k}: {d:.1f}' for k,d in gearstats.items()))+'</p>'
         h+='<p>Sets équipés : '+escape(' · '.join(f'{k}: {d}p' for k,d in x['rogue'].get('sets',{}).items()) or 'Aucun')+'</p>'
@@ -233,7 +240,7 @@ def page(v=None,r=None,erreur=''):
         ('base_ap','AP nu hors force/agi',180,0,5000,1),('force_base','Force nue',70,0,500,1),
         ('agi_base','Agilité nue',130,0,500,1),('base_crit','Critique nu hors agilité (%)',5,0,100,0.1),
         ('duree','Combat (s)',180,10,600,1),('armure','Armure après debuffs',2500,0,50000,1),
-        ('nature','Dégâts Nature conservés (%)',100,0,100,1),('fire','Dégâts Feu conservés (%)',100,0,100,1),('spell_hit_base','Toucher sorts de base (%)',83,0,100,.1),('cycle','Cycle mouvement (s)',30,1,600,1),('pause','Hors mêlée par cycle (s)',0,0,599,1)))
+        ('nature','Dégâts Nature conservés (%)',100,0,100,1),('fire','Dégâts Feu conservés (%)',100,0,100,1),('spell_hit_base','Toucher sorts de base (%)',83,0,100,.1),('cycle','Cycle mouvement (s)',30,1,600,1),('pause','Hors mêlée par cycle (s)',0,0,599,1),('cibles','Cibles (1 ou 2)',1,1,2,1),('armure_secondaire','Armure cible secondaire',2500,0,50000,1)))
     base+=menu(v,'famille','Type de cible',[('autre','Autre'),('orc','Orc'),('dwarf','Nain')],['autre'])
     raid=''.join(champ(v,k,n,0,0,hi,0.1) for k,n,hi in (
         ('force','Force raid',500),('agilite','Agilité raid',500),('ap','AP raid',2000),
@@ -246,6 +253,9 @@ def page(v=None,r=None,erreur=''):
     for k in ('enchant_mh','enchant_oh'):
         conso+=menu(v,k,k,[(0,'Aucun'),(2563,'+15 force'),(2564,'+15 agilité'),(1900,'Crusader (+100 force / 15s)')],[0],True)
     conso+=champ(v,'crusader_ppm','Crusader PPM',1,0,5,.05)
+    raid+=champ(v,'wf_ap','Windfury AP du coup bonus',315,0,2000)
+    raid+=champ(v,'wf_chance','Windfury chance (%)',20,0,100,.1)
+    raid+=champ(v,'wf_icd','Windfury ICD (s)',.1,0,10,.05)
     conso+=menu(v,'frenzy','Major Frenzy Potion',[(0,'Non'),(1,'Oui : +80 AP / 30s')],[0],True)
     for k,n in [('stone_mh','Pierre main droite'),('stone_oh','Pierre main gauche')]:
         conso+=menu(v,k,n,[(0,'Aucune'),(1,'Dense Sharpening Stone +8')],[0],True)
@@ -289,7 +299,7 @@ def page(v=None,r=None,erreur=''):
 <aside>v0.6 expérimental : talents Forever et rotations dagues. Les effets non calculés, les règles de boss et les statistiques de départ restent des hypothèses. Vérifier faction, phase, procs et disponibilité. Aucun classement BiS validé.</aside>
 {err}{resultats_html(r)}<form id="build-form" action="/optimiseur" method="post"><div class="toolbar"><a href="#gear">Équipement</a><a href="#talents">Talents</a><a href="#buffs">Buffs</a><a href="#run">Simulation</a><button type="button" class="secondary" id="save-config">Sauvegarder</button><button type="button" class="secondary" id="load-config">Restaurer</button><span id="save-status"></span></div><h2 class="section-title" id="gear">Équipement candidat</h2><p class="muted">Ctrl + clic pour sélectionner plusieurs objets (ou les boutons Ajouter visibles / Vider). Chaque emplacement doit avoir au moins un candidat, éventuellement Vide.</p><section class="panel fields">{gear}</section>
 <h2 class="section-title" id="talents">Talents et spécialisations</h2><section class="panel">{talent_html}</section>
-<h2 class="section-title">Personnage et rencontre</h2><p class="muted">Scénarios génériques, pas des scripts de boss validés. La pause de mêlée se répète à la fin de chaque cycle ; les DoT et la régénération continuent.</p><section class="panel fields">{base}<label><input type="checkbox" name="front" {"checked" if "front" in v else ""}> Combat de face (parade hypothétique)</label><label><input type="checkbox" name="poison_externe" {"checked" if "poison_externe" in v else ""}> Cible empoisonnée par une autre source</label></section>
+<h2 class="section-title">Personnage et rencontre</h2><p class="muted">Scénarios génériques, pas des scripts de boss validés. La pause de mêlée se répète à la fin de chaque cycle ; les DoT et la régénération continuent. Deux cibles : DPS total avec cleave Blade Flurry.</p><section class="panel fields">{base}<label><input type="checkbox" name="front" {"checked" if "front" in v else ""}> Combat de face (parade hypothétique)</label><label><input type="checkbox" name="poison_externe" {"checked" if "poison_externe" in v else ""}> Cible empoisonnée par une autre source</label></section>
 <h2 class="section-title" id="buffs">Buffs et consommables</h2><section class="panel"><p>Sélectionner les buffs de raid ; les champs numériques sont des suppléments hors buffs nommés. Valeurs expérimentales, cumuls à vérifier. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
 <h2 class="section-title" id="run">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><label><input type="checkbox" name="ep" value="1" {"checked" if "ep" in v else ""}> Calculer les EP du meilleur build (9 séries supplémentaires)</label><button type="submit">Rechercher les meilleurs builds</button></section>
 <section id="job-panel" class="panel" hidden><h3>Simulation en cours</h3><progress id="job-bar" max="1" value="0"></progress><p id="job-status" role="status"></p><button id="job-stop" type="button" class="secondary">Annuler le calcul</button></section><p class="muted">Calcul local. L’échantillonnage et les éliminations sont heuristiques. L’annulation attend la fin des builds déjà en cours.</p></form></main>
