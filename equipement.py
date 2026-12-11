@@ -123,6 +123,8 @@ def appliquer(ids, rogue, boss, buffs=None, phase=1, strict=False):
                 vitesse=o['weaponSpeed'], normalisation=1.7)
     r['t0'], r['t05'] = sets[184], sets[1676]
     r['sets'] = dict(sets)
+    if buffs.get('raid_windfury'):
+        r['effets'].append(dict(id=10614,nom='Windfury Totem',type='extra',chance=buffs.get('wf_chance',20)/100,icd=buffs.get('wf_icd',.1),bonus_ap=buffs.get('wf_ap',315),windfury=True))
     if sets[143]>=2:
         pseudo[12]+=2
     if sets[142]>=2:
