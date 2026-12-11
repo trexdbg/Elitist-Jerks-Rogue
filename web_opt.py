@@ -5,6 +5,8 @@ from time import perf_counter
 import math
 from itertools import product
 import os
+import json
+from talents import ARBRES, PRESETS, INDEX, valider
 
 from equipement import (EMPLACEMENTS, objets, autorise, avertissements_objet,
                         consommable, ELIXIRS, NOURRITURES, ENCHANTS_DAGUE)
@@ -49,7 +51,25 @@ def calcul(v):
         choix = {k: [int(x) for x in v.get(k, DEFAUTS[k])] for k in EMPLACEMENTS}
         rotations = [int(x) for x in v.get('rotation', ['1','3','5'])]
         poisons = [POISONS[x] for x in v.get('poisons', ['id','di','ii'])]
-        talents = [float(x) for x in v.get('oh_talent', ['1.0'])]
+        talents = [1.0]
+        specs = list(dict.fromkeys(v.get('specs',['combat','assassination','subtlety'])))
+        builds_talents = []
+        for spec in specs:
+            if spec == 'custom':
+                rangs = {n:int(v.get('talent_'+n,['0'])[-1]) for n in INDEX}
+            else:
+                rangs = PRESETS[spec]
+            valider(rangs)
+            builds_talents.append((spec,rangs))
+        styles = list(dict.fromkeys(v.get('builder',['auto'])))
+        finishers = [int(x) for x in v.get('finisher',['5'])]
+        refreshs = [int(x) for x in v.get('refresh',['0','2'])]
+        bleeds = [int(x) for x in v.get('bleeds',['0','1'])]
+        if (not builds_talents or any(x not in ('auto','backstab','mutilate','hemorrhage','sinister') for x in styles)
+            or any(x not in (3,4,5) for x in finishers) or any(x not in (0,2,4) for x in refreshs)
+            or any(x not in (0,1) for x in bleeds)):
+            raise ValueError('Priorité invalide.')
+        politiques = list(product(styles,finishers,refreshs,map(bool,bleeds)))
     except (ValueError, KeyError):
         raise ValueError('Sélection invalide.')
     if any(x not in (0, 1, 2, 3, 4, 5) for x in rotations) or any(x not in (0.5, 1.0) for x in talents):
@@ -59,13 +79,20 @@ def calcul(v):
     r.update(ap=nombre(v,'base_ap',180,0,5000), haste=1, t0=0, t05=0)
     b.update(duree=entier(v,'duree',180,10,600), armure_effective=nombre(v,'armure',2500,0,50000),
              nature=nombre(v,'nature',100,0,100)/100, toucher_poison=0.83)
+    b['dos'] = 'front' not in v
+    b['poison_externe'] = 'poison_externe' in v and b['nature'] > 0
     crit = nombre(v,'base_crit',5,0,100)/100
-    b['blanc'] = {'rate':0.27,'esquive':0.065,'parade':0,'glancing':0.40,'crit':crit}
+    b['blanc'] = {'rate':0.27,'esquive':0.065,'parade':0 if b['dos'] else .14,'glancing':0.40,'crit':crit}
     b['jaune'] = dict(b['blanc'], rate=0.08, glancing=0)
     buffs = {k: nombre(v,k,d,0,hi) for k,d,hi in (
         ('force_base',70,500),('agi_base',130,500),('force',0,500),('agilite',0,500),
         ('ap',0,2000),('crit',0,50),('hit',0,50),('haste',0,100),('kings',0,20))}
     buffs['zone'] = entier(v,'zone',0,0,999999)
+    r['set_mode'] = v.get('set_mode',['ppm'])[-1]
+    if r['set_mode'] not in ('ppm','fixe'):
+        raise ValueError('Modèle de proc inconnu.')
+    r['set_ppm'] = nombre(v,'set_ppm',.8,0,10)
+    r['set_chance'] = nombre(v,'set_chance',2,0,100)/100
     categories = {'elixir':ELIXIRS,'food':NOURRITURES,'enchant_mh':ENCHANTS_DAGUE,
                   'enchant_oh':ENCHANTS_DAGUE,'frenzy':(0,1),'tea':(0,1)}
     try:
@@ -77,7 +104,8 @@ def calcul(v):
     buffs['variantes'] = [dict(zip(categories, a)) for a in product(*axes)]
     graine = entier(v,'graine',0,0,2147483647)
     builds,total,rejetes = generer(choix,r,b,buffs,rotations,poisons,talents,
-                                   entier(v,'limite',400,1,2000),graine,phase,'strict' in v)
+                                   entier(v,'limite',400,1,2000),graine,phase,'strict' in v,
+                                   builds_talents=builds_talents,politiques=politiques)
     n1 = entier(v,'n1',500,10,20000)
     n2 = entier(v,'n2',5000,10,20000)
     n3 = entier(v,'n3',20000,10,20000)
@@ -100,7 +128,7 @@ def champ(v,k,n,d,lo,hi,pas=1):
 def menu(v,k,n,options,defauts,multiple=False):
     selection={str(x) for x in v.get(k,defauts)}
     opts=''.join(f'<option value="{escape(str(id),quote=True)}" {"selected" if str(id) in selection else ""}>{escape(nom)}</option>' for id,nom in options)
-    attr=' multiple size="4"' if multiple else ''
+    attr=' multiple size="6" required' if multiple else ''
     return f'<label>{escape(n)}<select name="{k}"{attr}>{opts}</select></label>'
 
 
@@ -113,7 +141,9 @@ def resultats_html(r):
     h+='<p>'+ ' → '.join(f'{x["candidats"]} builds × {x["combats"]} combats' for x in hist)+'</p>'
     for i,x in enumerate(res,1):
         a=x['resultat']
-        h+=f'<details {"open" if i==1 else ""}><summary>{i}. {a["dps"]:.2f} ± {a["marge_95"]:.2f} DPS | SnD {x["rotation"]} CP | {escape("/".join(x["poisons"]))} | OH {100*x["oh"]:.0f}%</summary>'
+        h+=f'<details {"open" if i==1 else ""}><summary>{i}. {a["dps"]:.2f} ± {a["marge_95"]:.2f} DPS | SnD {x["rotation"]} CP | {escape("/".join(x["poisons"]))} | {escape(x.get('talent_nom',''))} / {escape(x.get('style',''))}</summary>'
+        h+=f'<p>Finisher à {x["finisher_cp"]} CP · Refresh SnD à {x["refresh"]} s · Rupture : {x["rupture"]} · OH {100*x["oh"]:.0f}%</p>'
+        h+='<p>Talents : '+escape(', '.join(f'{k} {v}' for k,v in x['rogue'].get('talents',{}).items() if v))+'</p>'
         h+='<p>Équipement :</p><ul>'+''.join(f'<li>{escape(k)} : {escape(noms.get(id,"Vide"))} ({id})</li>' for k,id in x['ids'].items())+'</ul>'
         h+='<p>DPS par source : '+escape(', '.join(f'{k}: {d:.2f}' for k,d in a['dps_sources'].items()))+'</p>'
         h+=f'<p>AP hors bonus T0 : {x["rogue"]["ap"]:.1f} · Procs set : {a["stats"].get("set_procs",0):.2f} · Énergie set utile : {a["stats"].get("set_energie_utile",0):.2f}</p>'
@@ -127,6 +157,14 @@ def resultats_html(r):
         h+=f'<p>Enchantements MH/OH : {actifs.get("enchant_mh",0)} / {actifs.get("enchant_oh",0)} · Potions : {a["stats"].get("frenzy_uses",0):.2f} · Thé : {a["stats"].get("tea_uses",0):.2f} · Énergie thé utile : {a["stats"].get("tea_utile",0):.2f}</p>'
         if x['notes']:
             h+='<p class="error">Effets non calculés / conditions : '+escape('; '.join(x['notes']))+'</p>'
+        h+='<p>Actions / ressources : '+escape(', '.join(f'{k}: {d:.2f}' for k,d in a['stats'].items() if k.endswith(('_casts','_utile')) or k in ('energie_perdue','cp_perdus')))+'</p>'
+        export={k:[str(i)] for k,i in x['ids'].items()}
+        export.update({k:[str(i)] for k,i in x['buffs'].items() if isinstance(i,(int,float))})
+        export.update(specs=['custom'],builder=[x['style']],rotation=[str(x['rotation'])],
+                      finisher=[str(x['finisher_cp'])],refresh=[str(x['refresh'])],bleeds=[str(int(x['rupture']))],
+                      poisons=[next(k for k,p in POISONS.items() if p==x['poisons'])])
+        export.update({'talent_'+n:[str(v)] for n,v in x['rogue'].get('talents',{}).items()})
+        h+=f'<button type="button" class="secondary reload-build" data-build="{escape(json.dumps(export),quote=True)}">Recharger ce build</button>'
         h+='</details>'
     return h+'</section>'
 
@@ -139,8 +177,13 @@ def page(v=None,r=None,erreur=''):
         for o in sorted(objets(k),key=lambda x:x['name']):
             if autorise(o,k,2):
                 suffix=' [effet à intégrer]' if avertissements_objet(o) else ''
-                options.append((o['id'],f'{o["name"]} | ilvl {o["scalingOptions"]["0"]["ilvl"]} | P{o.get("phase","?")}{suffix}'))
-        gear+=menu(v,k,k,options,DEFAUTS[k],True)
+                vv=o['scalingOptions']['0']
+                stats=vv.get('stats',{})
+                desc=' '.join(f'{label} {stats.get(id,0):g}' for id,label in [('0','FOR'),('1','AGI'),('14','AP'),('17','Hit'),('18','Crit'),('19','Hâte'),('21','Exp')] if stats.get(id))
+                arme=f' | {vv.get("weaponDamageMin",0)}–{vv.get("weaponDamageMax",0)} / {o.get("weaponSpeed",0)}s' if k in ('mh','oh') else ''
+                options.append((o['id'],f'{o["name"]} | ilvl {vv["ilvl"]} | P{o.get("phase","?")}{arme} | {desc}{suffix}'))
+        labels={'mh':'Dague main droite','oh':'Dague main gauche','bijou1':'Bijou 1','bijou2':'Bijou 2','bague1':'Bague 1','bague2':'Bague 2'}
+        gear+=f'<div class="gear-slot"><input class="gear-search" type="search" placeholder="Filtrer par nom, stat, ilvl…" aria-label="Filtrer {escape(k)}">{menu(v,k,labels.get(k,k.capitalize()),options,DEFAUTS[k],True)}<small class="selection-count"></small></div>'
     base=''.join(champ(v,k,n,d,lo,hi,pas) for k,n,d,lo,hi,pas in (
         ('base_ap','AP nu hors force/agi',180,0,5000,1),('force_base','Force nue',70,0,500,1),
         ('agi_base','Agilité nue',130,0,500,1),('base_crit','Critique nu hors agilité (%)',5,0,100,0.1),
@@ -160,19 +203,100 @@ def page(v=None,r=None,erreur=''):
     param=menu(v,'phase','Phase maximum',[(1,'Phase 1'),(2,'Phase 1 + 2')],[1])
     param+=menu(v,'rotation','Slice and Dice (CP, 0 = désactivé)',[(i,str(i)) for i in range(6)],[1,3,5],True)
     param+=menu(v,'poisons','Poisons MH / OH',[(k,' / '.join(p)) for k,p in POISONS.items()],['id','di','ii'],True)
-    param+=menu(v,'oh_talent','Dual Wield Specialization isolé (pas un arbre complet)',[(0.5,'0/2 : 50%'),(1.0,'2/2 : 100%')],[1.0],True)
+    param+=menu(v,'builder','Générateur de CP',[('auto','Auto selon talents'),('backstab','Backstab'),('mutilate','Mutilate'),('hemorrhage','Hemorrhage'),('sinister','Sinister Strike')],['auto'],True)
+    param+=menu(v,'finisher','CP pour finisher',[(i,str(i)) for i in (3,4,5)],[5],True)
+    param+=menu(v,'refresh','Refresh SnD avant expiration',[(i,f'{i} s') for i in (0,2,4)],[0,2],True)
+    param+=menu(v,'bleeds','Rupture',[(0,'Non'),(1,'Oui')],[0,1],True)
+    param+=menu(v,'set_mode','Proc T0/T0.5',[('ppm','PPM'),('fixe','Chance par coup')],['ppm'])
+    param+=champ(v,'set_ppm','Taux PPM par main',.8,0,10,.01)
+    param+=champ(v,'set_chance','Chance fixe (%)',2,0,100,.1)
     param+=''.join(champ(v,k,n,d,lo,hi) for k,n,d,lo,hi in (
         ('limite','Maximum de builds explorés',400,1,2000),('n1','Combats étape 1',500,10,20000),
         ('k1','Présélectionnés',40,1,100),('n2','Combats étape 2',5000,10,20000),
         ('k2','Finalistes',5,1,20),('n3','Combats étape 3',20000,10,20000),
         ('coeurs','Processus CPU',min(4,os.cpu_count() or 1),1,4),('graine','Graine',0,0,2147483647)))
+    talent_html=menu(v,'specs','Builds à comparer',[('combat','Combat dagues'),('assassination','Assassination Mutilate'),('subtlety','Subtlety Hemorrhage'),('custom','Personnalisé : 51 points')],['combat','assassination','subtlety'],True)
+    talent_html+='<p id="talent-total" aria-live="polite"></p><div class="toolbar">'
+    for cle,rangs in PRESETS.items():
+        talent_html+=f'<button type="button" class="secondary preset" data-rangs="{escape(json.dumps(rangs),quote=True)}">Charger {cle}</button>'
+    talent_html+='</div><div class="talent-grid">'
+    for arbre, lignes in ARBRES.items():
+        talent_html+=f'<section class="tree" data-tree="{arbre}"><h3>{arbre} <span class="tree-total"></span></h3>'
+        for tier in range(7):
+            talent_html+=f'<div class="tier"><small>Palier {tier+1} · {tier*5} points</small>'
+            for n,m,p,req,ok in lignes:
+                if p!=tier: continue
+                talent_html+=f'<div class="talent" data-tier="{p}" data-req="{escape(req,quote=True)}" data-max="{m}">'+champ(v,'talent_'+n,n+('' if ok else ' *'),0,0,m)+'</div>'
+            talent_html+='</div>'
+        talent_html+='</section>'
+    talent_html+='</div><p class="muted">* Effet non modélisé (utilitaire ou incomplet). Le build personnalisé doit respecter les paliers, prérequis et les 51 points.</p>'
     err=f'<p class="error">{escape(erreur)}</p>' if erreur else ''
     checked='checked' if 'strict' in v else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Optimiseur Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
 <header><div class="eyebrow">WOW FOREVER / RECHERCHE DE BUILDS</div><h1>Optimiseur <span>dagues</span></h1><a href="/">Comparaison manuelle</a></header>
-<aside>Prototype v0.4 : classement partiel, Sinister Strike / Eviscerate / SnD seulement. Tables de boss et stats nues hypothétiques. Les procs d'objets, arbres complets, autres buffs temporaires ne sont pas encore calculés. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
-{err}{resultats_html(r)}<form action="/optimiseur" method="post"><h2 class="section-title">Équipement candidat</h2><section class="panel fields">{gear}</section>
-<h2 class="section-title">Personnage et rencontre</h2><section class="panel fields">{base}</section>
-<h2 class="section-title">Buffs et consommables</h2><section class="panel"><p>Sommes de buffs permanents après vérification des cumuls. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
-<h2 class="section-title">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><button type="submit">Rechercher les meilleurs builds</button></section>
-<p class="muted">Calcul local potentiellement long. Progression affichée dans la console Python. Ne pas fermer la console. L'échantillonnage et les éliminations sont heuristiques.</p></form></main></body></html>'''
+<aside>v0.5 expérimental : talents Forever et rotations dagues. Les effets non calculés, les règles de boss et les statistiques de départ restent des hypothèses. Vérifier faction, phase, procs et disponibilité. Aucun classement BiS validé.</aside>
+{err}{resultats_html(r)}<form id="build-form" action="/optimiseur" method="post"><div class="toolbar"><a href="#gear">Équipement</a><a href="#talents">Talents</a><a href="#buffs">Buffs</a><a href="#run">Simulation</a><button type="button" class="secondary" id="save-config">Sauvegarder</button><button type="button" class="secondary" id="load-config">Restaurer</button><span id="save-status"></span></div><h2 class="section-title" id="gear">Équipement candidat</h2><section class="panel fields">{gear}</section>
+<h2 class="section-title" id="talents">Talents et spécialisations</h2><section class="panel">{talent_html}</section>
+<h2 class="section-title">Personnage et rencontre</h2><section class="panel fields">{base}<label><input type="checkbox" name="front" {"checked" if "front" in v else ""}> Combat de face (parade hypothétique)</label><label><input type="checkbox" name="poison_externe" {"checked" if "poison_externe" in v else ""}> Cible empoisonnée par une autre source</label></section>
+<h2 class="section-title" id="buffs">Buffs et consommables</h2><section class="panel"><p>Sommes de buffs permanents après vérification des cumuls. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
+<h2 class="section-title" id="run">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><button type="submit">Rechercher les meilleurs builds</button></section>
+<p class="muted">Calcul local potentiellement long. Progression affichée dans la console Python. Ne pas fermer la console. L'échantillonnage et les éliminations sont heuristiques.</p></form></main>
+<script>
+const form=document.getElementById('build-form');
+const talentInputs=[...form.querySelectorAll('.talent input')];
+function checkTalents(){{
+ let total=0, errors=[];
+ for(const tree of form.querySelectorAll('.tree')){{
+  const rows=[...tree.querySelectorAll('.talent')]; let sum=0;
+  for(const row of rows){{
+   const i=row.querySelector('input'), n=Number(i.value), tier=Number(row.dataset.tier);
+   sum+=n;
+   const lower=rows.filter(r=>Number(r.dataset.tier)<tier).reduce((a,r)=>a+Number(r.querySelector('input').value),0);
+   const req=rows.find(r=>r.querySelector('input').name==='talent_'+row.dataset.req);
+   const valid=!n || (lower>=tier*5 && (!req || Number(req.querySelector('input').value)===Number(req.dataset.max)));
+   row.classList.toggle('invalid',!valid); if(!valid) errors.push(i.name.slice(7));
+  }}
+  tree.querySelector('.tree-total').textContent=sum; total+=sum;
+ }}
+ document.getElementById('talent-total').textContent=total+'/51 points'+(errors.length?' · Prérequis : '+errors.join(', '):'');
+ return total===51 && !errors.length;
+}}
+function refreshGear(){{
+ for(const slot of form.querySelectorAll('.gear-slot')){{
+  const select=slot.querySelector('select');
+  const q=slot.querySelector('input').value.toLowerCase();
+  for(const o of select.options) o.hidden=!o.selected && !o.text.toLowerCase().includes(q);
+  slot.querySelector('.selection-count').textContent=select.selectedOptions.length+' candidat(s)';
+ }}
+}}
+function snapshot(){{
+ const out={{}};for(const [k,v] of new FormData(form)) (out[k] ||= []).push(v);return out;
+}}
+function restore(data,replace=false){{
+ for(const el of form.elements){{
+  if(!el.name)continue;
+  const arr=data[el.name];
+  if(!arr&&!replace)continue;
+  if(el.type==='checkbox') el.checked=!!arr;
+  else if(el.multiple) for(const o of el.options)o.selected=(arr||[]).includes(o.value);
+  else if(arr)el.value=arr[0];
+ }}
+ checkTalents();refreshGear();
+}}
+for(const b of document.querySelectorAll('.preset')) b.onclick=()=>{{
+ const data=JSON.parse(b.dataset.rangs);for(const i of talentInputs)i.value=data[i.name.slice(7)]||0;
+ const opt=[...form.elements.specs.options].find(o=>o.value==='custom');opt.selected=true;checkTalents();
+}};
+for(const b of document.querySelectorAll('.reload-build')) b.onclick=()=>{{
+ for(const i of talentInputs)i.value=0;
+ restore(JSON.parse(b.dataset.build));document.getElementById('gear').scrollIntoView();
+}};
+form.addEventListener('input',()=>{{checkTalents();refreshGear();}});
+form.addEventListener('submit',e=>{{
+ if([...form.elements.specs.selectedOptions].some(o=>o.value==='custom')&&!checkTalents()){{e.preventDefault();document.getElementById('talents').scrollIntoView();alert('Le build personnalisé doit être valide.');return;}}
+ document.querySelector('button[type=submit]').textContent='Simulation en cours…';
+}});
+document.getElementById('save-config').onclick=()=>{{try{{localStorage.setItem('ejr-v05',JSON.stringify(snapshot()));document.getElementById('save-status').textContent='Sauvegardé localement';}}catch(e){{alert('Sauvegarde inaccessible');}}}};
+document.getElementById('load-config').onclick=()=>{{try{{const x=localStorage.getItem('ejr-v05');if(x)restore(JSON.parse(x),true);else alert('Aucune sauvegarde');}}catch(e){{alert('Sauvegarde inaccessible');}}}};
+checkTalents();refreshGear();
+</script></body></html>'''
