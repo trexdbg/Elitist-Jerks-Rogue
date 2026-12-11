@@ -36,6 +36,8 @@ def simuler(rogue, boss, graine=1):
     assert all(a['vitesse'] > 0 for a in rogue['armes'])
     ap = rogue['ap'] + (30 if rogue['t0'] >= 3 else 0)
     physique = 1 - reduction_armure(boss['armure_effective'])
+    cleave = boss.get('cibles',1)>1
+    physique_secondaire = 1-reduction_armure(boss.get('armure_secondaire',boss['armure_effective']))
     energie = rogue['energie_max']
     cp = 0
     talents = rogue.get('talents')
@@ -225,6 +227,9 @@ def simuler(rogue, boss, graine=1):
         if resultat == 'glancing':
             facteur = boss['glancing_facteur']
         infliger(nom,brut * facteur * physique)
+        if cleave and bf_fin>t and brut>0:
+            degats['Blade Flurry (cible secondaire)'] += brut*facteur*physique_secondaire
+            stats['Blade Flurry_hits'] += 1
         if not sans_poison: poison(main)
         # T0 et T0.5 utilisent le même effet : pas de double comptage ici.
         if blanche and set_actif:
@@ -235,13 +240,14 @@ def simuler(rogue, boss, graine=1):
             critique_original = last_crit
             for e in actifs:
                 if 'cd' in e or e['pret'] > t or ('main' in e and e['main']!=main): continue
+                if e.get('windfury') and main==1 and (blanche or nom=='Mutilate'): continue
                 chance = chance_ppm(e['ppm'],rogue['armes'][main]['vitesse']) if 'ppm' in e else e.get('chance',0)
                 if e['id']==11815 and famille=='dwarf': chance*=3
                 if rng.random() >= chance: continue
                 e['pret']=t+e.get('icd',0)
                 if e['type']=='extra':
                     stats[e['nom']+'_procs']+=1
-                    attaque(e['nom'],0,degats_arme(rng,rogue['armes'][0],ap),True,extra=True)
+                    attaque(e['nom'],0,degats_arme(rng,rogue['armes'][0],ap+e.get('bonus_ap',0)),True,extra=True)
                 else: activer(e)
             last_crit = critique_original
         return True
