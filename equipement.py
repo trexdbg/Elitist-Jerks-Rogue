@@ -123,7 +123,17 @@ def appliquer(ids, rogue, boss, buffs=None, phase=1, strict=False):
                 vitesse=o['weaponSpeed'], normalisation=1.7)
     r['t0'], r['t05'] = sets[184], sets[1676]
     r['sets'] = dict(sets)
+    if sets[143]>=2:
+        pseudo[12]+=2
+    if sets[142]>=2:
+        r['effets'].append(dict(id=142,nom='Stormshroud 2p',type='damage',chance=.10,minimum=15,maximum=25,ecole='nature'))
+    if sets[142]>=3:
+        r['effets'].append(dict(id=142,nom='Stormshroud 3p',type='energy',chance=.03,valeur=18))
+    if sets[142]>=4:
+        stats[14]+=14
+
     for id, n in sets.items():
+        if id in (142,143): continue
         if (id == 184 and n >= 3) or (id == 1676 and n >= 2) or (id not in (184, 1676) and n >= 2):
             avertissements.append(f'Set {id} ({n} pièces) : seuls T0 3/5p et T0.5 4p sont calculés.')
     # Buffs nommés : valeurs de travail configurables via les suppléments manuels.
