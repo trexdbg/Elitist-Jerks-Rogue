@@ -29,14 +29,17 @@ def modifier(r,b,nom,n):
     else: raise ValueError('Statistique inconnue.')
     return r,b
 
-def poids(r,b,iterations=500,graine=1000000,pas=20):
+def poids(r,b,iterations=500,graine=1000000,pas=20,progress=None):
     if iterations<2 or pas<=0: raise ValueError('Itérations et pas invalides.')
+    if progress: progress(4,0,9,iterations)
     base=[simuler(r,b,graine+i)['dps'] for i in range(iterations)]
+    if progress: progress(4,1,9,iterations)
     lignes=[]
     for nom in STATS:
         rr,bb=modifier(r,b,nom,pas)
         deltas=[(simuler(rr,bb,graine+i)['dps']-d)/pas for i,d in enumerate(base)]
         lignes.append(dict(stat=nom,dps=mean(deltas),marge=1.96*stdev(deltas)/sqrt(iterations)))
+        if progress: progress(4,len(lignes)+1,9,iterations)
     ap=lignes[0]['dps']
     for l in lignes:
         l['ep']=l['dps']/ap if ap>lignes[0]['marge'] and ap>0 else None
