@@ -57,3 +57,7 @@ Sources :
 ## État
 
 Collecte initiale de sources et données commencée. Aucun moteur DPS implémenté ni classement BiS validé à ce stade.
+
+## Prototype Python v0.1
+
+Lancer `python main.py` pour comparer les profils de démonstration et `python -m unittest -v` pour les tests. Voir [documentation du moteur](docs/moteur_v01.md). Ce prototype n'est pas un simulateur DPS validé en jeu. Les trois spécialisations complètes et l'import des données restent à faire.
