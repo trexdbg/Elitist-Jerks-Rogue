@@ -8,11 +8,13 @@ from multiprocessing import get_context
 
 from equipement import EMPLACEMENTS, appliquer
 from moteur import comparer
+from talents import appliquer_talents, non_modelises
 
 
 def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
             poisons=(('instant', 'deadly'), ('deadly', 'instant'), ('instant', 'instant')),
-            talents=(1.0,), limite=400, graine=0, phase=1, strict=False):
+            talents=(1.0,), limite=400, graine=0, phase=1, strict=False,
+            builds_talents=None, politiques=None):
     """Énumérer si petit espace, échantillonner sans doublon si trop grand."""
     axes = [tuple(dict.fromkeys(choix.get(k, (0,)))) for k in EMPLACEMENTS]
     axes += [tuple(dict.fromkeys(rotations)), tuple(dict.fromkeys(poisons)),
@@ -20,6 +22,8 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
     base_buffs = {k:v for k,v in buffs.items() if k != 'variantes'}
     variantes = buffs.get('variantes', [{}])
     axes.append(tuple(variantes))
+    axes.append(tuple(builds_talents or [('historique',None)]))
+    axes.append(tuple(politiques or [('auto',5,0,False)]))
     if limite < 1 or any(not a for a in axes):
         raise ValueError('Espace de recherche vide.')
     total = prod(map(len, axes))
@@ -44,7 +48,7 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
     builds, rejetes = [], 0
     for v in combinaisons:
         ids = dict(zip(EMPLACEMENTS, v))
-        cp, pois, oh, variante = v[-4:]
+        cp, pois, oh, variante, (nom_talent,rangs), (style,finisher_cp,refresh,rupture) = v[-6:]
         actifs = dict(base_buffs, **variante)
         try:
             r, b, notes = appliquer(ids, rogue, boss, actifs, phase, strict)
@@ -52,10 +56,21 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
             rejetes += 1
             continue
         r.update(snd=cp > 0, snd_cp=cp, offhand=oh)
+        if rangs is not None:
+            try:
+                r,b = appliquer_talents(r,b,rangs,style)
+            except ValueError:
+                rejetes += 1
+                continue
+            notes.extend('Talent non modélisé : '+n for n in non_modelises(rangs))
+            r.update(finisher_cp=finisher_cp,snd_refresh=refresh,rupture=rupture)
+            oh = r['offhand']
         for a, p in zip(r['armes'], pois):
             a['poison'] = p
         builds.append({'ids': ids, 'rotation': cp, 'poisons': pois, 'oh': oh,
-                       'rogue': r, 'boss': b, 'notes': notes, 'buffs': actifs})
+                       'rogue': r, 'boss': b, 'notes': notes, 'buffs': actifs,
+                       'talent_nom':nom_talent,'style':r.get('style','sinister'),
+                       'finisher_cp':finisher_cp,'refresh':refresh,'rupture':rupture})
         if len(builds) >= limite:
             break
     if not builds:
