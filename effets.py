@@ -1,8 +1,6 @@
 """Effets DPS documentés ; paramètres séparés du moteur.
 Les interactions (hit/crit, CD partagé, refresh) restent des hypothèses.
 """
-from functools import lru_cache
-
 # ID -> effet, source et niveau de confiance sur les valeurs.
 EFFETS = {
  12590: dict(nom='Felstriker',type='felstriker',ppm=.5,duree=3,main_seule=True,source='EV-0136; ForeverDB 12590'),
@@ -37,4 +35,4 @@ def effets_objet(o, emplacement):
 def effet_croise(main,ppm=1):
     return dict(id=20034,nom='Crusader '+('OH' if main else 'MH'),type='stats',
                 force=100,agi=0,valeur=0,ppm=ppm,duree=15,main=main,
-                source='ForeverDB 16252; taux provisoire configurable')
+                source='ForeverDB 16252; EV-0135 (0.95 PPM mesuré, modèle 1 PPM ajustable)')
