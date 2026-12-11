@@ -56,7 +56,7 @@ Sources :
 
 ## État
 
-Collecte initiale de sources et données commencée. Aucun moteur DPS implémenté ni classement BiS validé à ce stade.
+Collecte initiale de sources et prototype Python v0.1 implémenté et testé. Aucun classement BiS ni DPS validé en jeu à ce stade.
 
 ## Prototype Python v0.1
 
