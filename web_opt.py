@@ -48,7 +48,7 @@ def nombre(v, cle, d, lo, hi):
     return n
 
 
-def calcul(v):
+def calcul(v, progress=None):
     phase = entier(v, 'phase', 1, 1, 2)
     try:
         choix = {k: [int(x) for x in v.get(k, DEFAUTS[k])] for k in EMPLACEMENTS}
@@ -129,10 +129,10 @@ def calcul(v):
         raise ValueError('Le nombre de finalistes doit être inférieur au nombre de présélectionnés.')
     coeurs = entier(v,'coeurs',min(4,os.cpu_count() or 1),1,4)
     debut=perf_counter()
-    res,hist=optimiser(builds,((n1,k1),(n2,k2),(n3,k2)),coeurs,graine)
+    res,hist=optimiser(builds,((n1,k1),(n2,k2),(n3,k2)),coeurs,graine,progress)
     if 'ep' in v:
         res[0]['ep'] = poids(res[0]['rogue'],res[0]['boss'],entier(v,'ep_n',500,50,5000),
-                              graine+n1+n2+n3,entier(v,'ep_pas',20,5,100))
+                              graine+n1+n2+n3,entier(v,'ep_pas',20,5,100),progress)
     return res,hist,total,rejetes,perf_counter()-debut
 
 
@@ -292,7 +292,7 @@ def page(v=None,r=None,erreur=''):
 <h2 class="section-title">Personnage et rencontre</h2><p class="muted">Scénarios génériques, pas des scripts de boss validés. La pause de mêlée se répète à la fin de chaque cycle ; les DoT et la régénération continuent.</p><section class="panel fields">{base}<label><input type="checkbox" name="front" {"checked" if "front" in v else ""}> Combat de face (parade hypothétique)</label><label><input type="checkbox" name="poison_externe" {"checked" if "poison_externe" in v else ""}> Cible empoisonnée par une autre source</label></section>
 <h2 class="section-title" id="buffs">Buffs et consommables</h2><section class="panel"><p>Sélectionner les buffs de raid ; les champs numériques sont des suppléments hors buffs nommés. Valeurs expérimentales, cumuls à vérifier. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
 <h2 class="section-title" id="run">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><label><input type="checkbox" name="ep" value="1" {"checked" if "ep" in v else ""}> Calculer les EP du meilleur build (9 séries supplémentaires)</label><button type="submit">Rechercher les meilleurs builds</button></section>
-<p class="muted">Calcul local potentiellement long. Progression affichée dans la console Python. Ne pas fermer la console. L'échantillonnage et les éliminations sont heuristiques.</p></form></main>
+<section id="job-panel" class="panel" hidden><h3>Simulation en cours</h3><progress id="job-bar" max="1" value="0"></progress><p id="job-status" role="status"></p><button id="job-stop" type="button" class="secondary">Annuler le calcul</button></section><p class="muted">Calcul local. L’échantillonnage et les éliminations sont heuristiques. L’annulation attend la fin des builds déjà en cours.</p></form></main>
 <script>
 const form=document.getElementById('build-form');
 const talentInputs=[...form.querySelectorAll('.talent input')];
@@ -362,4 +362,4 @@ if(exportBtn)exportBtn.onclick=()=>{{
  const a=document.createElement('a');a.href=url;a.download='rogue-classement.csv';a.click();URL.revokeObjectURL(url);
 }};
 checkTalents();refreshGear();
-</script></body></html>'''
+</script><script src="/jobs.js"></script></body></html>'''
