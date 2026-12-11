@@ -18,3 +18,5 @@
 .secondary {background:#354359; color:#f0f3f8; padding:8px 12px; border:1px solid #65728a; font-size:13px;}
 #talent-total {font-size:18px; font-weight:700;}
 @media(max-width:850px){.talent-grid{grid-template-columns:1fr;}}
+
+.table-wrap{overflow:auto}#ranking{border-collapse:collapse;width:100%;margin:1rem 0}#ranking th,#ranking td{padding:.65rem;text-align:left;border-bottom:1px solid #364153;white-space:nowrap}#ranking tbody tr:first-child{background:#263548}.damage-chart{display:grid;gap:.45rem;max-width:680px}.damage-chart>div{display:grid;grid-template-columns:1fr auto;gap:.2rem}.damage-track{height:7px;grid-column:1/-1;background:#273345;border-radius:4px;overflow:hidden}.damage-track>div{height:100%;background:#c9a96b}input[type=checkbox]{width:auto;min-height:auto}.gear-slot .toolbar{margin:.25rem 0}.gear-slot .toolbar button{font-size:.75rem;padding:.3rem .6rem}
