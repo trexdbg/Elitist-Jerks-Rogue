@@ -74,6 +74,9 @@ def simuler(rogue, boss, graine=1):
     mark_stock = mark_cap = mark_rate = rupture_dmg = 0.0
     hemo_fin = -1.0
     boot = cold = last_crit = False
+    poised = talents is not None
+    ghost_cd = 0.0 if rang('Ghostly Strike') else inf
+    ambush_fin = -1.0
 
     def infliger(nom, montant):
         nonlocal mark_stock
@@ -144,8 +147,9 @@ def simuler(rogue, boss, graine=1):
             table = dict(table)
             if nom == 'Backstab': table['crit'] += .10*rang('Puncturing Wounds')
             if nom == 'Mutilate': table['crit'] += .05*rang('Puncturing Wounds')
+            if nom == 'Ambush': table['crit'] += .15*rang('Improved Ambush')
             if nom == 'Shank': table['rate'] = 0
-            if cold and nom in ('Backstab','Mutilate','Eviscerate','Sinister Strike'):
+            if cold and nom in ('Backstab','Mutilate','Eviscerate','Sinister Strike','Ambush'):
                 table['crit'] = 1
                 cold = False
         resultat = jet_melee(rng, table)
@@ -154,7 +158,7 @@ def simuler(rogue, boss, graine=1):
         if resultat in ('rate', 'esquive', 'parade'):
             return False
         facteur = 2 if resultat == 'crit' else 1
-        if last_crit and nom in ('Backstab','Mutilate','Hemorrhage','Sinister Strike'):
+        if last_crit and nom in ('Backstab','Mutilate','Hemorrhage','Sinister Strike','Ghostly Strike'):
             facteur += .1*rang('Lethality')
         if resultat == 'glancing':
             facteur = boss['glancing_facteur']
@@ -238,6 +242,10 @@ def simuler(rogue, boss, graine=1):
                 nom, cout = 'Blade Flurry',25
             elif talents is not None and shank_cd <= t and energie <= rogue['energie_max']-20 and (cp <= 3 or not rang('Boot Knife')):
                 nom, cout = 'Shank',5
+            elif cp < 5 and ghost_cd <= t and rogue.get('ghost',False):
+                nom,cout = 'Ghostly Strike',40
+            elif cp < 5 and ambush_fin > t and boss.get('dos',True):
+                nom,cout = 'Ambush',60
             elif cp >= rogue.get('finisher_cp',5):
                 if rang('Death Mark') and mark_cd <= t and rogue.get('death_mark',True):
                     nom, cout = 'Death Mark',25
@@ -251,7 +259,9 @@ def simuler(rogue, boss, graine=1):
                     nom, cout = 'Sinister Strike',45-(0,3,5)[rang('Efficient Strikes')]
             est_finisher = nom in ('Slice and Dice','Eviscerate','Rupture','Death Mark')
             if est_finisher and boot: cout = max(0,cout-10)
+            if poised: cout = max(0,cout-10-5*rang('Composure'))
             if energie >= cout:
+                poised = False
                 energie -= cout
                 stats['energie_depensee'] += cout
                 stats[nom + '_casts'] += 1
@@ -288,7 +298,16 @@ def simuler(rogue, boss, graine=1):
                 else:
                     if nom == 'Eviscerate':
                         brut = rng.uniform(*rogue['evis_base']) + cp * (rogue['evis_par_cp'] + 0.032277 * ap)
+                        if talents is not None:
+                            brut = rng.uniform(60,180)+cp*(189+0.032277*ap)
                         brut *= (1+.1*rang('Aggression'))*(1+(0,.07,.13,.20)[rang('Coup de Grace')])
+                    elif nom == 'Ghostly Strike':
+                        ghost_cd=t+20
+                        brut=1.8*degats_arme(rng,rogue['armes'][0],ap,True)
+                    elif nom == 'Ambush':
+                        ambush_fin=-1
+                        # Rang et bonus plats provisoires : désactivé par défaut.
+                        brut=(2.5*degats_arme(rng,rogue['armes'][0],ap,True)+290)*(1+.04*rang('Opportunity'))
                     elif nom == 'Backstab':
                         brut = (1.5*degats_arme(rng,rogue['armes'][0],ap,True)+150)*(1+.04*rang('Opportunity'))
                     elif nom == 'Mutilate':
@@ -311,6 +330,8 @@ def simuler(rogue, boss, graine=1):
                         else:
                             gain_cp(builder['cp'] if nom==builder['nom'] else 1)
                             if nom == 'Hemorrhage': hemo_fin=t+15
+                            if nom == 'Ghostly Strike': ambush_fin=t+7
+                            if nom == 'Ambush' and rang('Initiative') and rng.random()<rang('Initiative')/3: gain_cp(1)
                             if nom == 'Backstab' and rang('Puncturing Wounds') and rng.random()<.15*rang('Puncturing Wounds'): gain_cp(1)
                             if critique and rang('Seal Fate') and rng.random()<rang('Seal Fate')/3: gain_cp(1)
                     else:
@@ -324,7 +345,7 @@ def simuler(rogue, boss, graine=1):
         t = min(prochain_tick, *swings, dp_tick, dp_fin, snd_fin, duree,
                 prochaine_frenzy, frenzy_fin, prochain_the if prochain_the > t else inf,
                 gcd if gcd > t else inf, rupture_tick, rupture_fin, mark_fin,
-                *(x for x in (shank_cd, ar_cd, bf_cd, ar_fin, bf_fin, cold_cd, premed_cd, prep_cd, mark_cd) if x > t))
+                *(x for x in (shank_cd, ar_cd, bf_cd, ar_fin, bf_fin, cold_cd, premed_cd, prep_cd, mark_cd, ghost_cd) if x > t))
     if snd_debut is not None:
         stats['snd_secondes'] += duree - snd_debut
     stats['energie_finale'] = energie
