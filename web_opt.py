@@ -6,6 +6,8 @@ import math
 from itertools import product
 import os
 import json
+from effets import effets_objet
+from stat_weights import poids
 from talents import ARBRES, PRESETS, INDEX, valider
 
 from equipement import (EMPLACEMENTS, objets, autorise, avertissements_objet,
@@ -81,6 +83,13 @@ def calcul(v):
     b.update(duree=entier(v,'duree',180,10,600), armure_effective=nombre(v,'armure',2500,0,50000),
              nature=nombre(v,'nature',100,0,100)/100, toucher_poison=0.83)
     b['dos'] = 'front' not in v
+    b['famille'] = v.get('famille',['autre'])[-1]
+    if b['famille'] not in ('autre','orc','dwarf'): raise ValueError('Famille de cible inconnue.')
+    b['fire'] = nombre(v,'fire',100,0,100)/100
+    b['cycle'] = entier(v,'cycle',30,1,600)
+    b['pause'] = entier(v,'pause',0,0,599)
+    if b['pause'] >= b['cycle']: raise ValueError('La pause doit être inférieure au cycle.')
+    b['toucher_poison'] = nombre(v,'spell_hit_base',83,0,100)/100
     b['poison_externe'] = 'poison_externe' in v and b['nature'] > 0
     crit = nombre(v,'base_crit',5,0,100)/100
     b['blanc'] = {'rate':0.27,'esquive':0.065,'parade':0 if b['dos'] else .14,'glancing':0.40,'crit':crit}
@@ -90,6 +99,7 @@ def calcul(v):
         ('ap',0,2000),('crit',0,50),('hit',0,50),('haste',0,100),('kings',0,20))}
     buffs.update({k: entier(v,k,0,0,1) for k in RAID})
     buffs['zone'] = entier(v,'zone',0,0,999999)
+    buffs['crusader_ppm'] = nombre(v,'crusader_ppm',1,0,5)
     r['set_mode'] = v.get('set_mode',['ppm'])[-1]
     if r['set_mode'] not in ('ppm','fixe'):
         raise ValueError('Modèle de proc inconnu.')
@@ -120,6 +130,9 @@ def calcul(v):
     coeurs = entier(v,'coeurs',min(4,os.cpu_count() or 1),1,4)
     debut=perf_counter()
     res,hist=optimiser(builds,((n1,k1),(n2,k2),(n3,k2)),coeurs,graine)
+    if 'ep' in v:
+        res[0]['ep'] = poids(res[0]['rogue'],res[0]['boss'],entier(v,'ep_n',500,50,5000),
+                              graine+n1+n2+n3,entier(v,'ep_pas',20,5,100))
     return res,hist,total,rejetes,perf_counter()-debut
 
 
@@ -171,6 +184,22 @@ def resultats_html(r):
         conso += [n for k,n in [('stone_mh','Pierre MH'),('stone_oh','Pierre OH')] if actifs.get(k)]
         h+='<p>Consommables et raid : '+escape(', '.join(conso) or 'Aucun')+'</p>'
         h+=f'<p>Enchantements MH/OH : {actifs.get("enchant_mh",0)} / {actifs.get("enchant_oh",0)} · Potions : {a["stats"].get("frenzy_uses",0):.2f} · Thé : {a["stats"].get("tea_uses",0):.2f} · Énergie thé utile : {a["stats"].get("tea_utile",0):.2f}</p>'
+        gearstats=x['rogue'].get('stats_equipement',{})
+        h+='<p>Stats équipement : '+escape(' · '.join(f'{k}: {d:.1f}' for k,d in gearstats.items()))+'</p>'
+        h+='<p>Sets équipés : '+escape(' · '.join(f'{k}: {d}p' for k,d in x['rogue'].get('sets',{}).items()) or 'Aucun')+'</p>'
+        h+='<h3>Procs et activations</h3><table><thead><tr><th>Effet</th><th>Nombre moyen</th><th>Uptime</th><th>Énergie utile</th></tr></thead><tbody>'
+        for nom in sorted({e['nom'] for e in x['rogue'].get('effets',[])}):
+            n=a['stats'].get(nom+'_procs',0)
+            up=100*a['stats'].get(nom+'_secondes',0)/x['boss']['duree']
+            energie=a['stats'].get(nom+'_utile',0)
+            h+=f'<tr><td>{escape(nom)}</td><td>{n:.2f}</td><td>{up:.1f}%</td><td>{energie:.1f}</td></tr>'
+        h+='</tbody></table>'
+        if x.get('ep'):
+            h+='<h3>Poids des statistiques du meilleur build</h3><p class="muted">Dérivées locales, par point de rating/statistique ; AP = 1 EP lorsque le dénominateur est suffisamment précis.</p><table><thead><tr><th>Stat</th><th>DPS/point</th><th>IC95 ±</th><th>EP</th></tr></thead><tbody>'
+            for l in x['ep']:
+                ep=f'{l["ep"]:.3f}' if l['ep'] is not None else 'Incertain'
+                h+=f'<tr><td>{escape(l["stat"])}</td><td>{l["dps"]:.3f}</td><td>{l["marge"]:.3f}</td><td>{ep}</td></tr>'
+            h+='</tbody></table>'
         if x['notes']:
             h+='<p class="error">Effets non calculés / conditions : '+escape('; '.join(x['notes']))+'</p>'
         h+='<p>Actions / ressources : '+escape(', '.join(f'{k}: {d:.2f}' for k,d in a['stats'].items() if k.endswith(('_casts','_utile')) or k in ('energie_perdue','cp_perdus')))+'</p>'
@@ -192,7 +221,7 @@ def page(v=None,r=None,erreur=''):
         options=[] if k in ('mh','oh') else [(0,'Vide')]
         for o in sorted(objets(k),key=lambda x:x['name']):
             if autorise(o,k,2):
-                suffix=' [effet à intégrer]' if avertissements_objet(o) else ''
+                suffix=' [effet à intégrer]' if avertissements_objet(o) else ' [effet simulé]' if effets_objet(o,k) else ''
                 vv=o['scalingOptions']['0']
                 stats=vv.get('stats',{})
                 desc=' '.join(f'{label} {stats.get(id,0):g}' for id,label in [('0','FOR'),('1','AGI'),('14','AP'),('17','Hit'),('18','Crit'),('19','Hâte'),('21','Exp')] if stats.get(id))
@@ -204,7 +233,8 @@ def page(v=None,r=None,erreur=''):
         ('base_ap','AP nu hors force/agi',180,0,5000,1),('force_base','Force nue',70,0,500,1),
         ('agi_base','Agilité nue',130,0,500,1),('base_crit','Critique nu hors agilité (%)',5,0,100,0.1),
         ('duree','Combat (s)',180,10,600,1),('armure','Armure après debuffs',2500,0,50000,1),
-        ('nature','Dégâts Nature conservés (%)',100,0,100,1)))
+        ('nature','Dégâts Nature conservés (%)',100,0,100,1),('fire','Dégâts Feu conservés (%)',100,0,100,1),('spell_hit_base','Toucher sorts de base (%)',83,0,100,.1),('cycle','Cycle mouvement (s)',30,1,600,1),('pause','Hors mêlée par cycle (s)',0,0,599,1)))
+    base+=menu(v,'famille','Type de cible',[('autre','Autre'),('orc','Orc'),('dwarf','Nain')],['autre'])
     raid=''.join(champ(v,k,n,0,0,hi,0.1) for k,n,hi in (
         ('force','Force raid',500),('agilite','Agilité raid',500),('ap','AP raid',2000),
         ('crit','Critique raid (%)',50),('hit','Toucher mêlée raid (%)',50),
@@ -214,7 +244,8 @@ def page(v=None,r=None,erreur=''):
     conso+=menu(v,'food','Nourriture',[(0,'Aucune')]+[(id,consommable(id)['name']) for id in NOURRITURES if id],[0],True)
     conso+=champ(v,'zone','Zone ID (flacons conditionnels)',0,0,999999)
     for k in ('enchant_mh','enchant_oh'):
-        conso+=menu(v,k,k,[(0,'Aucun'),(2563,'+15 force'),(2564,'+15 agilité')],[0],True)
+        conso+=menu(v,k,k,[(0,'Aucun'),(2563,'+15 force'),(2564,'+15 agilité'),(1900,'Crusader (+100 force / 15s)')],[0],True)
+    conso+=champ(v,'crusader_ppm','Crusader PPM',1,0,5,.05)
     conso+=menu(v,'frenzy','Major Frenzy Potion',[(0,'Non'),(1,'Oui : +80 AP / 30s')],[0],True)
     for k,n in [('stone_mh','Pierre main droite'),('stone_oh','Pierre main gauche')]:
         conso+=menu(v,k,n,[(0,'Aucune'),(1,'Dense Sharpening Stone +8')],[0],True)
@@ -234,6 +265,8 @@ def page(v=None,r=None,erreur=''):
         ('k1','Présélectionnés',24,1,100),('n2','Combats étape 2',500,10,20000),
         ('k2','Finalistes',5,1,20),('n3','Combats étape 3',2000,10,20000),
         ('coeurs','Processus CPU',min(4,os.cpu_count() or 1),1,4),('graine','Graine',0,0,2147483647)))
+    param+=champ(v,'ep_n','Combats par statistique EP',500,50,5000)
+    param+=champ(v,'ep_pas','Delta stat EP',20,5,100)
     talent_html=menu(v,'specs','Builds à comparer',[('combat','Combat dagues'),('assassination','Assassination Mutilate'),('subtlety','Subtlety Hemorrhage'),('custom','Personnalisé : 51 points')],['combat','assassination','subtlety'],True)
     talent_html+='<p id="talent-total" aria-live="polite"></p><div class="toolbar">'
     for cle,rangs in PRESETS.items():
@@ -253,12 +286,12 @@ def page(v=None,r=None,erreur=''):
     checked='checked' if 'strict' in v else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Optimiseur Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
 <header><div class="eyebrow">WOW FOREVER / RECHERCHE DE BUILDS</div><h1>Optimiseur <span>dagues</span></h1><a href="/">Comparaison manuelle</a></header>
-<aside>v0.5 expérimental : talents Forever et rotations dagues. Les effets non calculés, les règles de boss et les statistiques de départ restent des hypothèses. Vérifier faction, phase, procs et disponibilité. Aucun classement BiS validé.</aside>
+<aside>v0.6 expérimental : talents Forever et rotations dagues. Les effets non calculés, les règles de boss et les statistiques de départ restent des hypothèses. Vérifier faction, phase, procs et disponibilité. Aucun classement BiS validé.</aside>
 {err}{resultats_html(r)}<form id="build-form" action="/optimiseur" method="post"><div class="toolbar"><a href="#gear">Équipement</a><a href="#talents">Talents</a><a href="#buffs">Buffs</a><a href="#run">Simulation</a><button type="button" class="secondary" id="save-config">Sauvegarder</button><button type="button" class="secondary" id="load-config">Restaurer</button><span id="save-status"></span></div><h2 class="section-title" id="gear">Équipement candidat</h2><p class="muted">Ctrl + clic pour sélectionner plusieurs objets (ou les boutons Ajouter visibles / Vider). Chaque emplacement doit avoir au moins un candidat, éventuellement Vide.</p><section class="panel fields">{gear}</section>
 <h2 class="section-title" id="talents">Talents et spécialisations</h2><section class="panel">{talent_html}</section>
-<h2 class="section-title">Personnage et rencontre</h2><section class="panel fields">{base}<label><input type="checkbox" name="front" {"checked" if "front" in v else ""}> Combat de face (parade hypothétique)</label><label><input type="checkbox" name="poison_externe" {"checked" if "poison_externe" in v else ""}> Cible empoisonnée par une autre source</label></section>
+<h2 class="section-title">Personnage et rencontre</h2><p class="muted">Scénarios génériques, pas des scripts de boss validés. La pause de mêlée se répète à la fin de chaque cycle ; les DoT et la régénération continuent.</p><section class="panel fields">{base}<label><input type="checkbox" name="front" {"checked" if "front" in v else ""}> Combat de face (parade hypothétique)</label><label><input type="checkbox" name="poison_externe" {"checked" if "poison_externe" in v else ""}> Cible empoisonnée par une autre source</label></section>
 <h2 class="section-title" id="buffs">Buffs et consommables</h2><section class="panel"><p>Sélectionner les buffs de raid ; les champs numériques sont des suppléments hors buffs nommés. Valeurs expérimentales, cumuls à vérifier. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
-<h2 class="section-title" id="run">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><button type="submit">Rechercher les meilleurs builds</button></section>
+<h2 class="section-title" id="run">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><label><input type="checkbox" name="ep" value="1" {"checked" if "ep" in v else ""}> Calculer les EP du meilleur build (9 séries supplémentaires)</label><button type="submit">Rechercher les meilleurs builds</button></section>
 <p class="muted">Calcul local potentiellement long. Progression affichée dans la console Python. Ne pas fermer la console. L'échantillonnage et les éliminations sont heuristiques.</p></form></main>
 <script>
 const form=document.getElementById('build-form');
