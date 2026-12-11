@@ -31,7 +31,7 @@ Hypothèses : dégâts magiques des objets avec jet de toucher global, sans crit
 
 ## Rencontre
 
-Cible ordinaire, Orc ou Nain ; conservation des dégâts Feu/Nature ; cycle de mouvement avec durée hors mêlée. Pendant l'absence, ticks, DoT et expiration continuent, attaques et rotation s'arrêtent, swings redémarrent au retour. Profil générique, pas un boss réel validé. Pas encore de cleave.
+Cible ordinaire, Orc ou Nain ; conservation des dégâts Feu/Nature ; cycle de mouvement avec durée hors mêlée. Pendant l'absence, ticks, DoT et expiration continuent, attaques et rotation s'arrêtent, swings redémarrent au retour. Profil générique, pas un boss réel validé. Deux cibles possibles, deuxième armure configurable. Blade Flurry duplique les frappes de mêlée réussies, Shank inclus, selon l'armure secondaire ; pas de procs secondaires, pas de propagation des poisons, pas de rotation multi-cibles. Le classement maximise le DPS total et le résultat sépare DPS principal et secondaire.
 
 ## Poids EP
 
@@ -48,3 +48,9 @@ Aucune calibration live personnelle ni validation visuelle dans un navigateur.
 Une recherche en cours à la fois via le nouveau formulaire JavaScript. Le serveur local multithread fournit les états de progression, le temps écoulé, l'étape et les séries terminées. Annulation coopérative à la prochaine fin de build (ou de série EP) ; un lot de calcul déjà soumis doit finir, donc pas d'arrêt immédiat. Les résultats restent en mémoire (cinq recherches au maximum) ; le formulaire HTML historique reste utilisable sans JavaScript. L'interface reste liée à 127.0.0.1:8765 et refuse les autres Host/Origin.
 
 Tests dans test_jobs.py : routes HTTP, exécution parallèle depuis le serveur local, progression et interruption coopérative. Le benchmark contient aussi un profil avec Felstriker, Heart of Wyrmthalak, Hand of Justice et Crusader.
+
+## Windfury et cumul des améliorations temporaires
+
+- Windfury Totem : modèle réglable 20 % et ICD 0,1 s (EV-0002/EV-0008, https://github.com/wowsims/forever/issues/964) ; coup supplémentaire MH avec +315 AP (tooltip https://wow-forever.gg/db/spells/10614-windfury-totem/). Certaines sources de tooltip affichent +246 : réglage AP exposé à l'utilisateur. Blancs MH et attaques directes éligibles, Shank supposé éligible, pas de double tirage OH de Mutilate. Coup supplémentaire sans récursion des effets d'objet ; les interactions complètes restent à valider.
+- Poison et pierre peuvent désormais être sélectionnés ensemble, indépendamment par main (https://www.wowhead.com/forever/fr/guide/consumables-elixirs-stacking-overview-guide et https://mobalytics.gg/wow-forever/profile/roguesdiary/classes/combat-rogue-leveling). La restriction de la v0.5 était trop conservatrice.
+- Blade Flurry : ajout de Shank au cleave selon le correctif du 20 novembre, voir https://wow-forever.gg/db/spells/13877-blade-flurry/ . Le modèle secondaire est simplifié et non calibré sur logs.
