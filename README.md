@@ -90,3 +90,7 @@ Double-cliquer sur `lancer.bat` : ouverture directe de http://127.0.0.1:8765/opt
 - `py -3 -m unittest discover -v` et `py -3 benchmark_v05.py` ; CI Python 3.10 Windows/Linux.
 
 **Toujours expérimental.** Voir [hypothèses et couverture v0.5](docs/atelier_v05.md). Les résultats ne sont pas un classement BiS vérifié sur le serveur.
+
+## Atelier v0.6 — effets d’équipement et EP
+
+Procs Felstriker, Heart of Wyrmthalak, Maelstrom, Hand of Justice, Crusader, activations de bijoux, bonus Devilsaur et Stormshroud, résistance Feu et Nature, cibles Orc/Nain, interruptions de mêlée et poids de statistiques du meilleur build. Voir [couverture et sources v0.6](docs/atelier_v06.md). Les données restent expérimentales.
