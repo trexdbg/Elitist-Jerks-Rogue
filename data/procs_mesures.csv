@@ -1,0 +1,13 @@
+nom,id_objet_ou_enchant,id_sort,type,taux_modele,taux_observe,ic95_min,ic95_max,porteurs,procs,coups_eligibles,statut,source,note
+"Felstriker",12590,16551,"PPM",0.5,0.52,0.51,0.53,397,10971,743591,"MESURE","EV-0136","Arme porteuse; buff peut couvrir le Windfury suivant (EV-0225)"
+"Gut Ripper",2164,18107,"PPM",1.5,1.49,1.42,1.57,41,2392,53519,"MESURE","EV-0136","Arme porteuse"
+"Julie's Dagger",6660,8348,"PPM",1,1.02,0.99,1.05,136,3744,164657,"MESURE","EV-0136","Arme porteuse"
+"Lord General's Sword",11817,15602,"PPM",2,1.98,1.9,2.04,25,7168,83360,"MESURE","EV-0136","Main droite dans les logs"
+"Fang of the Crystal Spider",13218,17331,"PPM",1.05,1.04,0.98,1.11,33,816,29368,"OBSERVE","EV-0136","Pas assez de procs isoles pour verifier le taux"
+"Hanzo Sword",8190,16405,"PPM",1,0.99,0.91,1.07,17,492,19895,"OBSERVE","EV-0136","Pas assez de procs isoles"
+"Shadowblade",2163,18138,"PPM",1,1.02,0.99,1.04,84,4339,142069,"OBSERVE","EV-0136","Statut de la source"
+"Darkmoon Card: Maelstrom",19289,23687,"PPM",1,0.99,0.95,1.02,111,1768,45791,"MESURE","EV-0283","Hyjal raid 9-10 dec; coups melee reussis blancs et speciaux; pas de sorts"
+"Darkmoon Card: Maelstrom (rogues)",19289,23687,"PPM",1,1.02,0.96,1.08,49,819,24414,"MESURE","EV-0283","Sous-echantillon; 2.89 procs par minute reelle"
+"Crusader",1900,20007,"PPM",1,"","","","","","","MESURE","EV-0135","Enchant ID; coups melee reussis de la main enchantee; 13-16 nov"
+"Hand of Justice",11815,"","fraction",0.01,0.0097,0.008,0.0117,"",106,10977,"MESURE","EV-0007","Hors nains; hors ICD de 2 s; build inconnu"
+"Hand of Justice (cible naine)",11815,"","fraction",0.03,0.0275,0.0158,0.0474,"",12,437,"OBSERVE","EV-0007","Un run; hors ICD de 2 s; build inconnu"
