@@ -297,9 +297,10 @@ def simuler(rogue, boss, graine=1):
                     else: gain_energie(cout*rogue['refund'],'refund')
                 else:
                     if nom == 'Eviscerate':
-                        brut = rng.uniform(*rogue['evis_base']) + cp * (rogue['evis_par_cp'] + 0.032277 * ap)
                         if talents is not None:
                             brut = rng.uniform(60,180)+cp*(189+0.032277*ap)
+                        else:
+                            brut = rng.uniform(*rogue['evis_base']) + cp * (rogue['evis_par_cp'] + 0.032277 * ap)
                         brut *= (1+.1*rang('Aggression'))*(1+(0,.07,.13,.20)[rang('Coup de Grace')])
                     elif nom == 'Ghostly Strike':
                         ghost_cd=t+20
