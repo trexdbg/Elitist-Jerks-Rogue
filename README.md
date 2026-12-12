@@ -77,3 +77,14 @@ Interface : jusqu'à 20 000 combats par scénario (80 000 au total), 1 à 4 proc
 ## Optimiseur v0.4
 
 Depuis l'interface locale, ouvrir **Optimiseur de builds dagues**. Sélection des objets par emplacement, buffs permanents, consommables, enchantements statiques, recherche progressive et parallèle. [Documentation et limites](docs/optimiseur_v04.md). Classement partiel (effets manquants signalés), pas un BiS validé.
+
+
+## Character Builder v0.5 — interface
+
+`lancer.bat` ouvre directement `/optimiseur`. La comparaison manuelle historique reste à `/`. Fiche du personnage avec les 17 emplacements, icônes de catalogue (Wowhead CDN, facultatives), qualité, phase, recherche par nom/ID, tri par ilvl, DPS ou vitesse d'arme, stats brutes si un seul objet par slot. Sélection multiple possible sans Ctrl+clic. Les restrictions d'unicité restent vérifiées lors de la génération ; faction et autres conditions non entièrement validées.
+
+Trois arbres et 54 talents : données de [WoWSims Forever v1.0.39](https://github.com/wowsims/forever/blob/v1.0.39/ui/sim/talents/trees/rogue.json), rangs, positions et prérequis. Résumés français au rang max et raciaux adaptés de [Talents Forever, Chris Baldwin](https://talentsforever.com/rogue) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), recoupés avec [wowforever.one](https://wowforever.one/racials/). Pas de prise en charge du perk Legacy Talented ; budget standard de 51 points. Les noms sont en anglais pour faciliter la recherche. Les glyphes de talents sont génériques, les fiches détaillées s'ouvrent sur Wowhead. Les icônes d'objets nécessitent Internet mais le calcul et les formulaires restent locaux et utilisables sans réseau.
+
+Neuf races, quatre raciaux par race, sélection des actifs et conservation dans character_config pour la future rotation. Les passifs DPS simples sont raccordés : critique humain (mêlée), toucher nain, énergie gnome, hâte Skyborne. Les statistiques nues restent saisies manuellement. Malice (mêlée), Precision et Dual Wield Specialization utilisent le modèle partiel du moteur (OH = 0,5 + 0,25 par rang, conforme au +50/+100% du snapshot récent). Tous les autres talents et raciaux conditionnels/actifs sont signalés dans les résultats, non simulés. Le mode strict ne concerne que l'équipement. Le calcul actuel n'est pas une comparaison fiable des spécialisations ou races.
+
+Un bouton Enregistrer/Charger garde une configuration complète dans le stockage local du navigateur ; pas de synchronisation ni d'export distant. Rotation historique, buffs, consommables et recherche progressive préservés. Tests : `python -m unittest -v`.
