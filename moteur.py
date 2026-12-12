@@ -57,16 +57,46 @@ def talents_mutilate(rogue):
     return tuple(rangs.get(k, 0) for k in maxis)
 
 
+# Rangs isolés, en attendant le validateur des arbres.
+TALENTS_ENERGIE = [('relentless','Frappes implacables',5),
+                  ('ruthlessness','Némésis',3), ('vigor','Vigueur',2),
+                  ('venom','Toxine (Venom)',1), ('flash','Flash of Steel',5),
+                  ('boot','Boot Knife',5), ('malice','Malice',5),
+                  ('vile','Poisons abominables',5), ('improved_poison','Poisons améliorés',5),
+                  ('aggression','Agressivité',3), ('coup_de_grace','Coup de grâce',3)]
+
+
+def rangs_energie(rogue):
+    rangs = rogue.get('talents_energie', {})
+    maxis = {k: maxi for k, _, maxi in TALENTS_ENERGIE}
+    for k, v in rangs.items():
+        if k not in maxis or type(v) is not int or not 0 <= v <= maxis[k]:
+            raise ValueError('Rang de talent invalide : ' + k)
+    return {k: rangs.get(k, 0) for k in maxis}
+
+
 def simuler(rogue, boss, graine=1):
     rng = random.Random(graine)
     duree = boss['duree']
     assert duree > 0 and rogue['tick'] > 0 and rogue['haste'] > 0
     assert all(a['vitesse'] > 0 for a in rogue['armes'])
+    talents = rangs_energie(rogue)
+    # Copier les tables pour ne pas modifier le profil entre itérations.
+    if talents['malice']:
+        boss = dict(boss)
+        for k in ('blanc', 'jaune'):
+            boss[k] = dict(boss[k], crit=min(1, boss[k].get('crit', 0) + talents['malice']/100))
+    seal_fate, lethality, opportunity, puncturing = talents_mutilate(rogue)
     mutilate = rogue['builder']['nom'] == 'Mutilate'
+    mode_mutilate = rogue.get('mutilate_mode', 'commun')
+    if mode_mutilate not in ('commun', 'independant'):
+        raise ValueError('Modèle de toucher Estropier invalide.')
+    if rogue.get('crit_poison', 0) < 0 or rogue.get('crit_poison', 0) > 1:
+        raise ValueError('Critique poison hors limites.')
+    crit_poison = min(1, rogue.get('crit_poison', 0) + talents['malice']/100)
     if mutilate:
         if len(rogue['armes']) != 2 or any(a['normalisation'] != 1.7 for a in rogue['armes']):
             raise ValueError('Estropier exige une dague dans chaque main.')
-        seal_fate, lethality, opportunity, puncturing = talents_mutilate(rogue)
         table_mutilate = dict(boss['jaune'])
         table_mutilate['crit'] = min(1, table_mutilate.get('crit', 0) + 0.05 * puncturing)
     ap_base = rogue['ap'] + (30 if rogue['t0'] >= 3 else 0)
@@ -75,7 +105,8 @@ def simuler(rogue, boss, graine=1):
     if race not in RACES:
         raise ValueError('Race non prise en charge.')
     physique = 1 - reduction_armure(boss['armure_effective'])
-    energie = rogue['energie_max']
+    energie_max = rogue['energie_max'] + 5 * talents['vigor']
+    energie = energie_max
     cp = 0
     t = 0.0
     inf = float('inf')
@@ -89,6 +120,11 @@ def simuler(rogue, boss, graine=1):
     racial_fin = inf
     racial_haste = 1.0
     gcd = 0.0
+    prochain_shank = 0.0 if rogue.get('shank', False) else inf
+    shank_gain = 25 + 3 * talents['flash']
+    shank_cd = 10 - 0.4 * talents['flash']
+    venom_fin = -inf
+    boot_charge = False
     snd_fin = inf
     snd_debut = None
     haste = rogue['haste']
@@ -104,7 +140,7 @@ def simuler(rogue, boss, graine=1):
 
     def gain_energie(montant, source):
         nonlocal energie
-        gagne = min(montant, rogue['energie_max'] - energie)
+        gagne = min(montant, energie_max - energie)
         energie += gagne
         stats[source + '_brut'] += montant
         stats[source + '_utile'] += gagne
@@ -116,17 +152,44 @@ def simuler(rogue, boss, graine=1):
         swings = [t + max(0, x - t) * haste / nouvelle for x in swings]
         haste = nouvelle
 
+    def ajouter_cp(n, source):
+        nonlocal cp
+        stats[source + '_cp_generes'] += n
+        stats[source + '_cp_perdus'] += max(0, cp + n - 5)
+        cp = min(5, cp + n)
+
+    def finisher():
+        nonlocal cp
+        depenses = cp
+        stats['cp_depenses'] += cp
+        cp = 0
+        if talents['relentless'] and rng.random() < 0.04 * talents['relentless'] * depenses:
+            stats['relentless_procs'] += 1
+            gain_energie(25, 'relentless')
+        if talents['ruthlessness'] and rng.random() < 0.2 * talents['ruthlessness']:
+            stats['ruthlessness_procs'] += 1
+            ajouter_cp(1, 'ruthlessness')
+
+    def facteur_poison():
+        return (1 + 0.04 * talents['vile']) * (1.3 if t < venom_fin else 1)
+
     def poison(main):
         nonlocal dp_stacks, dp_tick, dp_fin
         nom = poisons[main]
-        if nom == 'aucun' or rng.random() >= chances_poison[main]:
+        chance = min(1, chances_poison[main] + 0.02 * talents['improved_poison'] + (0.2 if t < venom_fin else 0))
+        if nom == 'aucun' or rng.random() >= chance:
             return
         stats[nom + '_procs'] += 1
         if rng.random() >= boss['toucher_poison'] or boss['nature'] == 0:
+            stats[nom + '_rates'] += 1
             return
+        stats[nom + '_applications'] += 1
         if nom == 'instant':
             brut = rng.uniform(*rogue['instant_base']) + 0.01205 * ap
-            degats['Instant Poison'] += brut * boss['nature']
+            if crit_poison and rng.random() < crit_poison:
+                brut *= rogue.get('crit_poison_mult', 1.5)
+                stats['instant_crits'] += 1
+            degats['Instant Poison'] += brut * boss['nature'] * facteur_poison()
         elif nom == 'deadly':
             if dp_stacks == 0:
                 dp_tick = t + 3
@@ -181,7 +244,9 @@ def simuler(rogue, boss, graine=1):
             prochain_tick += tick
         if dp_tick <= t:
             brut = (rogue['deadly_base_tick'] + 0.0089 * 4 / 3 * ap) * dp_stacks
-            degats['Deadly Poison'] += brut * boss['nature']
+            # Critiques périodiques non activés sans confirmation du client/logs.
+            degats['Deadly Poison'] += brut * boss['nature'] * facteur_poison()
+            stats['deadly_ticks'] += 1
             dp_tick += 3
         if dp_fin <= t:
             dp_stacks, dp_tick, dp_fin = 0, inf, inf
@@ -197,49 +262,79 @@ def simuler(rogue, boss, graine=1):
                 attaque('MH' if main == 0 else 'OH', main, brut, True)
                 swings[main] = t + arme['vitesse'] / haste
 
-        # Rotation : maintenir Slice and Dice, Eviscerate à 5 CP, sinon builder.
+        # Priorité provisoire : Surin à énergie assez basse pour éviter le cap.
+        # Pas encore un optimiseur de rotation.
         if gcd <= t:
             builder = rogue['builder']
-            if rogue['snd'] and cp >= rogue['snd_cp'] and snd_debut is None:
+            if prochain_shank <= t and 5 <= energie <= energie_max - shank_gain + 5:
+                nom, cout = 'Shank', 5
+            elif rogue['snd'] and cp >= rogue['snd_cp'] and snd_debut is None:
                 nom, cout = 'Slice and Dice', 25
             elif cp == 5:
                 nom, cout = 'Eviscerate', rogue['evis_cout']
             else:
                 nom, cout = builder['nom'], builder['cout']
+            est_finisher = nom in ('Slice and Dice', 'Eviscerate')
+            if est_finisher and boot_charge:
+                cout = max(0, cout - 10)
             if energie >= cout:
+                if est_finisher and boot_charge:
+                    boot_charge = False
+                    stats['boot_charges_depensees'] += 1
                 energie -= cout
                 stats['energie_depensee'] += cout
                 stats[nom + '_casts'] += 1
                 gcd = t + 1
-                if nom == 'Slice and Dice':
+                if nom == 'Shank':
+                    prochain_shank = t + shank_cd
+                    if talents['venom']:
+                        # EV-0222 : l'aura précède le proc poison de la frappe.
+                        stats['venom_secondes'] += max(0, min(duree, t+6) - max(t, venom_fin))
+                        venom_fin = t + 6
+                    brut = 0.5 * degats_arme(rng, rogue['armes'][1], ap) * rogue['offhand']
+                    # Surin ne rate pas ; seul le critique est tiré.
+                    attaque('Shank', 1, brut, False, {'crit': boss['jaune'].get('crit', 0)})
+                    gain_energie(shank_gain, 'shank')
+                    if talents['boot'] and rng.random() < 0.2 * talents['boot']:
+                        ajouter_cp(2, 'boot')
+                        boot_charge = True
+                        stats['boot_procs'] += 1
+                elif nom == 'Slice and Dice':
                     snd_debut, snd_fin = t, t + (6 + 3 * cp) * rogue['snd_duree_facteur']
                     changer_haste(rogue['haste'] * rogue['snd_haste'] * racial_haste)
-                    cp = 0
+                    finisher()
                 elif nom == 'Mutilate':
                     # Snapshot avant les deux frappes : un poison appliqué pendant
                     # le cast ne bonifie pas rétroactivement ce même Estropier.
-                    empoisonne = dp_stacks > 0
+                    empoisonne = dp_stacks > 0 or boss.get('poison_externe', False)
                     facteur = (1.5 if empoisonne else 1) * (1 + 0.04 * opportunity)
                     if empoisonne:
                         stats['Mutilate_poisoned_casts'] += 1
                     resultats = []
-                    for main, arme in enumerate(rogue['armes']):
+                    # Modèle commun WoWSims : un jet réussite puis deux critiques.
+                    # L'ancien modèle reste disponible pour comparaison de sensibilité.
+                    if mode_mutilate == 'commun':
+                        table_cast = {k: boss['jaune'].get(k, 0) for k in ('rate','esquive','parade')}
+                        touche = jet_melee(rng, table_cast) == 'normal'
+                        table_frappe = {'crit': table_mutilate['crit']}
+                    else:
+                        touche = True
+                        table_frappe = table_mutilate
+                    for main, arme in enumerate(rogue['armes'] if touche else ()):
                         brut = (degats_arme(rng, arme, ap, True) + builder['bonus']) * builder['mult'] * facteur
                         if main == 1:
                             brut *= rogue['offhand']
                         resultats.append(attaque('Mutilate MH' if main == 0 else 'Mutilate OH',
-                                                 main, brut, False, table_mutilate, 2 + 0.1 * lethality))
-                    # Hypothèse à vérifier sur logs : 2 CP si une main touche,
-                    # remboursement seulement lorsque les deux frappes échouent.
+                                                 main, brut, False, table_frappe, 2 + 0.1 * lethality))
+                    # En mode historique, une frappe réussie suffit. En mode commun,
+                    # l'échec du cast empêche les deux frappes.
                     if any(resultats):
                         bonus_cp = 0
                         if 'crit' in resultats and seal_fate and (seal_fate == 3 or rng.random() < seal_fate/3):
                             bonus_cp = 1
                             stats['seal_fate_procs'] += 1
                         nouveaux = builder['cp'] + bonus_cp
-                        stats['Mutilate_cp_generes'] += nouveaux
-                        stats['Mutilate_cp_perdus'] += max(0, cp + nouveaux - 5)
-                        cp = min(5, cp + nouveaux)
+                        ajouter_cp(nouveaux, 'Mutilate')
                     else:
                         gain_energie(cout * rogue['refund'], 'refund')
                         stats['Mutilate_double_echec'] += 1
@@ -248,8 +343,19 @@ def simuler(rogue, boss, graine=1):
                         brut = rng.uniform(*rogue['evis_base']) + cp * (rogue['evis_par_cp'] + 0.032277 * ap)
                     else:
                         brut = (degats_arme(rng, rogue['armes'][0], ap, True) + builder['bonus']) * builder['mult']
-                    if attaque(nom, 0, brut, False):
-                        cp = 0 if nom == 'Eviscerate' else min(5, cp + builder['cp'])
+                    if nom in ('Eviscerate', 'Sinister Strike'):
+                        brut *= 1 + 0.1 * talents['aggression']
+                    if nom == 'Eviscerate':
+                        brut *= (1, 1.07, 1.13, 1.20)[talents['coup_de_grace']]
+                    resultat = attaque(nom, 0, brut, False, crit_facteur=2 + (0.1 * lethality if nom == 'Sinister Strike' else 0))
+                    if resultat:
+                        if nom == 'Eviscerate':
+                            finisher()
+                        else:
+                            ajouter_cp(builder['cp'], nom)
+                            if resultat == 'crit' and seal_fate and (seal_fate == 3 or rng.random() < seal_fate/3):
+                                stats['seal_fate_procs'] += 1
+                                ajouter_cp(1, 'seal_fate')
                     else:
                         gain_energie(cout * rogue['refund'], 'refund')
         # Thistle Tea : utiliser à énergie basse, après une dépense si possible.
@@ -261,11 +367,12 @@ def simuler(rogue, boss, graine=1):
         t = min(prochain_tick, *swings, dp_tick, dp_fin, snd_fin, duree,
                 prochaine_frenzy, frenzy_fin, prochain_racial, racial_fin,
                 prochain_the if prochain_the > t else inf,
+                prochain_shank if prochain_shank > t else inf,
                 gcd if gcd > t else inf)
     if snd_debut is not None:
         stats['snd_secondes'] += duree - snd_debut
-    if mutilate:
-        stats['cp_finaux'] = cp
+    stats['cp_finaux'] = cp
+    stats['energie_initiale'] = energie_max
     stats['energie_finale'] = energie
     return {'dps': sum(degats.values()) / duree, 'degats': dict(degats), 'stats': dict(stats)}
 
