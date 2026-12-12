@@ -91,6 +91,19 @@ class TestsV07(unittest.TestCase):
         b['creature']='bete'
         self.assertAlmostEqual(simuler(r,b)['degats']['Sinister Strike'],168*1.05)
 
+    def test_ambush_expose_et_rangs(self):
+        r,b=self.config()
+        self.assertEqual(r['builder']['cout'],45)
+        self.assertEqual(r['evis_base'],(60,180))
+        r['ouverture']='Ambush'
+        self.assertEqual(simuler(r,b)['degats']['Ambush'],540)
+        r,b=self.config(20)
+        r['builder']['cp']=5
+        r['finisher']='Expose Armor'
+        b['armure_effective']=2500
+        x=simuler(r,b)
+        self.assertGreater(x['stats']['expose_secondes'],0)
+
     def test_enchantement_et_bijou(self):
         r,b=self.config(20)
         r.update(enchants_arme=[1900,803],ap_activables=[
