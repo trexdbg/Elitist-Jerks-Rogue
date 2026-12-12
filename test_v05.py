@@ -16,6 +16,7 @@ class TestsV05(unittest.TestCase):
         for arme in r['armes']:
             arme.update(min=10, max=10, vitesse=1.5, normalisation=1.7, poison='aucun')
         configurer_builder(r, 'Mutilate')
+        r['mutilate_mode'] = 'independant'
         b.update(duree=duree, armure_effective=0, blanc={}, jaune={}, toucher_poison=1)
         return r, b
 
