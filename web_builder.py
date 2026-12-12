@@ -22,8 +22,6 @@ RACES = {
     'troll': ('Troll','Horde', [('Regeneration','passif','Régénération santé'), ('Beast Slaying','passif','+5% dégâts contre les bêtes'), ('Berserking','actif','+10% vitesse, 15 s / 180 s'), ('Rapid Regeneration','actif','Régénération canalisée')]),
     'windshaper': ('Skyborne — Windshaper','Horde', [('Wind Blessed','passif','+2% hâte'), ('Elemental Insight','passif','Bonus contre élémentaires à vérifier'), ('Walk on Air','actif','Chute contrôlée'), ('Skysight','actif','Vitesse de déplacement')]),
 }
-PASSIFS = {'human': 'Ruthless', 'dwarf': "Artisan's Precision", 'gnome': 'Expansive Mind',
-           'high_order':'Wind Blessed','windshaper':'Wind Blessed'}
 TALENTS_CALCULES = {'malice', 'precision', 'dualWieldSpecialization'}
 
 
@@ -97,6 +95,37 @@ def appliquer_configuration(config, rogue, boss, buffs):
     return .5 + .25 * ranks.get('dualWieldSpecialization',0), notes
 
 
+# Résumés en français des effets au rang maximum, adaptés de Talents Forever
+# https://talentsforever.com/rogue (CC BY 4.0, texte du client, décembre 2026).
+DESCRIPTIONS = {
+    'improvedGouge':'Prolonge Gouge de 1,5 s.', 'remorselessAttacks':'Après un kill valable, +40% crit sur la prochaine attaque spéciale concernée.',
+    'malice':'+5% critique attaques et poisons.', 'ruthlessness':'Les finishers ont 60% de chance de rendre 1 CP.',
+    'improvedExposeArmor':'Expose Armor coûte 10 énergie de moins ; rend 2 CP à 5 CP.', 'improvedSliceAndDice':'+45% durée de Slice and Dice.',
+    'vigor':'+10 énergie maximale.', 'bloodSplatter':'Rupture +6 s, Garrote +9 s.', 'lethality':'+20% bonus de dégâts critiques des builders concernés.',
+    'vilePoisons':'+20% dégâts de poison, résistance à la dissipation.', 'coldBlood':'Le prochain builder/finisher concerné gagne 100% crit.',
+    'improvedPoisons':'+10% application, 50% de chance de conserver une charge.', 'relentlessStrikes':'20% de chance par CP de récupérer 25 énergie.',
+    'venom':'Shank améliore les dégâts et applications de poison pendant 6 s.', 'improvedKidneyShot':'+10% dégâts sur cible étourdie par Kidney Shot.',
+    'sealFate':'Les builders critiques ajoutent 1 CP supplémentaire.', 'mutilate':'Attaque avec les deux armes ; bonus sur cible empoisonnée, 2 CP.',
+    'coupDeGrace':'+20% dégâts Eviscerate et Death Mark.', 'efficientStrikes':'Sinister Strike et Hemorrhage coûtent 5 énergie de moins.',
+    'lightningReflexes':'+5% esquive.', 'puncturingWounds':'Critique et CP de Backstab ; critique de Mutilate.', 'deflection':'+6% parade.',
+    'precision':'+3% toucher.', 'improvedSprint':'Sprint dissipe les effets de déplacement.', 'endurance':'Sprint et Evasion : CD réduit de 60%.',
+    'riposte':'Attaque disponible après une parade.', 'composure':'Poised réduit le coût en énergie de 10 supplémentaires.', 'improvedKick':'Kick réduit au silence 2 s.',
+    'flawlessExecution':'Eviscerate coûte 15 énergie de moins.', 'weaponExpertise':'Réduit esquive et parade ennemies de 2%.',
+    'aggression':'+30% dégâts Sinister Strike et Eviscerate.', 'dualWieldSpecialization':'+100% dégâts de main gauche.',
+    'bladeFlurry':'+20% vitesse mêlée et frappe une cible supplémentaire pendant 15 s.', 'hackAndSlash':'Dagues/armes de pugilat : +5% critique ; autres armes : effets différents.',
+    'flashOfSteel':'Shank génère 15 énergie de plus et son CD baisse de 2 s.', 'adrenalineRush':'Double la régénération énergie pendant 15 s.',
+    'setup':'45% de chance de gagner 1 CP après esquive ou résistance complète.', 'masterOfDeception':'Furtivité améliorée de 3 niveaux.',
+    'opportunity':'+20% dégâts Backstab, Garrote, Ambush, Mutilate.', 'dirtyDeeds':'Cheap Shot et Garrote coûtent 20 énergie de moins ; Garrote sans contrainte de dos.',
+    'camouflage':'Furtivité : pénalité vitesse et CD réduits.', 'improvedAmbush':'+45% critique Ambush.', 'dirtyTricks':'Sap et Blind coûtent 50% moins d’énergie.',
+    'initiative':'Ambush, Garrote, Cheap Shot donnent 1 CP supplémentaire.', 'premeditation':'Ajoute 2 CP à utiliser dans les 20 s.',
+    'serratedBlades':'Ignore 9% armure ; +30% dégâts Rupture.', 'elusiveness':'CD Vanish et Blind réduit de 90 s.',
+    'ghostlyStrike':'Attaque améliorée avec une dague ; ouvre Ambush/Garrote sans furtivité.', 'quickGetaway':'Une cible Sap supplémentaire et accélération après Sap.',
+    'heightenedSenses':'Détection améliorée ; résistance aux attaques à distance et sorts.', 'preparation':'Réinitialise les CD des autres capacités Rogue.',
+    'hemorrhage':'Frappe renforcée avec dague ; amplifie Garrote et Rupture.', 'bootKnife':'Shank ajoute 2 CP ; prochain finisher coûte 10 énergie de moins.',
+    'deathMark':'Finisher stockant une partie des dégâts, puis les restitue après 6 s.',
+}
+
+
 def panneau(v, defaults, gear):
     catalogue = {}
     for k in EMPLACEMENTS:
@@ -113,7 +142,7 @@ def panneau(v, defaults, gear):
                 notes=avertissements_objet(o)))
     # JSON dans un script inerte : empêcher une fermeture de balise injectée.
     data = json.dumps(dict(catalogue=catalogue, labels=LABELS, trees=arbres(), races=RACES,
-                            defaults=defaults), ensure_ascii=False).replace('<','\\u003c')
+                            defaults=defaults, descriptions=DESCRIPTIONS), ensure_ascii=False).replace('<','\\u003c')
     race = v.get('race',['human'])[0]
     ranks = escape(v.get('talent_ranks',['{}'])[0],quote=True)
     actions = escape(v.get('racial_actions',['[]'])[0],quote=True)
