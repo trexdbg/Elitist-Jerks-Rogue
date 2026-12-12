@@ -95,8 +95,11 @@ def profil_rogue(valeurs, prefixe):
             raise ValueError('Dégâts min. supérieurs aux dégâts max.')
         a['normalisation'] = float(choix(valeurs, p+'type', str(a['normalisation']), ('1.7', '2.4')))
         a['poison'] = choix(valeurs, p+'poison', a['poison'], ('instant', 'deadly', 'aucun'))
-    builder = choix(valeurs, prefixe+'_builder', 'Sinister Strike', ('Sinister Strike','Mutilate'))
+    builder = choix(valeurs, prefixe+'_builder', 'Sinister Strike', tuple(dict(web_opt.BUILDERS)))
     configurer_builder(r, builder)
+    r['finisher']=choix(valeurs,prefixe+'_finisher','Eviscerate',('Eviscerate','Rupture','Death Mark'))
+    r['ouverture']=choix(valeurs,prefixe+'_ouverture','aucune',('aucune','Garrote'))
+    r['talents_combat']={k:int(nombre(valeurs,prefixe+'_'+k,0,0,m)) for k,m in [('bladeFlurry',1),('adrenalineRush',1),('coldBlood',1),('bloodSplatter',1),('efficientStrikes',2),('flawlessExecution',1),('hackAndSlash',5)]}
     r['race'] = choix(valeurs, prefixe+'_race', 'neutre', RACES)
     r['mutilate_talents'] = {k:int(nombre(valeurs,prefixe+'_'+k,0,0,maxi))
                            for k,_,maxi in web_opt.TALENTS_MUTILATE}
@@ -169,6 +172,9 @@ def carte_rogue(valeurs, p, titre):
     html += select(valeurs,p+'_mutilate_mode','Toucher Estropier','commun',[('commun','Jet commun'),('independant','Deux jets historiques')])
     html += champ(valeurs,p+'_crit_poison','Critique poison hors Malice (%)',0,0,100,0.1)
     html += ''.join(select(valeurs,p+'_'+k,n,'0',[(str(i),f'{i}/{maxi}') for i in range(maxi+1)]) for k,n,maxi in TALENTS_ENERGIE)
+    html += select(valeurs,p+'_finisher','Finisher','Eviscerate',[(x,x) for x in ('Eviscerate','Rupture','Death Mark')])
+    html += select(valeurs,p+'_ouverture','Ouverture','aucune',[('aucune','Aucune'),('Garrote','Garrot')])
+    html += ''.join(select(valeurs,p+'_'+k,k,'0',[(str(i),f'{i}/{m}') for i in range(m+1)]) for k,m in [('bladeFlurry',1),('adrenalineRush',1),('coldBlood',1),('bloodSplatter',1),('efficientStrikes',2),('flawlessExecution',1),('hackAndSlash',5)])
     armes = ''
     for i, a in enumerate(ROGUE['armes']):
         pre = f'{p}_{i}_'
@@ -217,7 +223,7 @@ def page(valeurs=None, resultats=None, erreur='', secondes=None):
     valeurs = valeurs or {}
     message = f'<p class="error" role="alert">{escape(erreur)}</p>' if erreur else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Elitist Jerks Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><p><a href="/optimiseur">Ouvrir l’optimiseur de builds dagues</a></p><span class="tag">Prototype v0.6</span></header>
+<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><p><a href="/optimiseur">Ouvrir l’optimiseur de builds dagues</a></p><span class="tag">Prototype v0.7</span></header>
 <aside>Modèle expérimental : profils fictifs, Estropier et Attaque pernicieuse. Talents isolés, sans validation d’arbre. Pas de BiS ni de DPS validé en jeu. Le catalogue réel se trouve dans l’optimiseur. Les pourcentages de combat saisis sont déjà effectifs, après toucher/expertise.</aside>
 {message}<h2 class="section-title" id="resultats">Résultats</h2>{resultats_html(resultats, secondes)}
 <form action="/simulate#resultats" method="post"><div class="section-head"><h2>Configurations</h2><a href="/">Réinitialiser</a></div><div class="grid">{carte_rogue(valeurs,'a','Profil A · référence')}{carte_rogue(valeurs,'b','Profil B · comparaison')}</div>
