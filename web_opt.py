@@ -7,7 +7,7 @@ from itertools import product
 import os
 
 from equipement import (EMPLACEMENTS, objets, autorise, avertissements_objet,
-                        consommable, ELIXIRS, NOURRITURES, ENCHANTS_DAGUE)
+                        consommable, ELIXIRS, NOURRITURES, ENCHANTS_DAGUE, TYPES_ENCHANT, enchants_slot)
 from optimiseur import generer, optimiser
 from moteur import RACES, TALENTS_ENERGIE
 from profils import ROGUE, BOSS
@@ -91,6 +91,8 @@ def calcul(v):
         raise ValueError('Modèle de toucher Estropier invalide.')
     b['creature']=v.get('creature',['autre'])[-1]
     b['saignements']=bool(entier(v,'saignements',1,0,1))
+    b['feu']=nombre(v,'feu',100,0,100)/100
+    b['ombre']=nombre(v,'ombre',100,0,100)/100
     r['sante_max']=nombre(v,'sante_max',3000,1,20000)
     b['poison_externe'] = bool(entier(v,'poison_externe',0,0,1))
     # Base nue : le joueur saisit AP et crit HORS force/agilité ajoutées ici.
@@ -103,6 +105,11 @@ def calcul(v):
     buffs = {k: nombre(v,k,d,0,hi) for k,d,hi in (
         ('force_base',70,500),('agi_base',130,500),('force',0,500),('agilite',0,500),
         ('ap',0,2000),('crit',0,50),('hit',0,50),('haste',0,100),('kings',0,20))}
+    for slot in TYPES_ENCHANT:
+        id = entier(v,'enchant_'+slot,0,0,99999)
+        if id and id not in enchants_slot(slot,phase):
+            raise ValueError('Enchantement indisponible : '+slot)
+        buffs['enchant_'+slot]=id
     buffs['zone'] = entier(v,'zone',0,0,999999)
     categories = {'elixir':ELIXIRS,'food':NOURRITURES,'enchant_mh':ENCHANTS_DAGUE,
                   'enchant_oh':ENCHANTS_DAGUE,'frenzy':(0,1),'tea':(0,1)}
@@ -167,6 +174,9 @@ def resultats_html(r):
         h+=f'<p>Surin : {stats.get("Shank_casts",0):.2f} casts · énergie utile {stats.get("shank_utile",0):.2f} · Toxine {stats.get("venom_secondes",0):.2f} s · Boot Knife {stats.get("boot_procs",0):.2f} procs · Frappes implacables {stats.get("relentless_utile",0):.2f} énergie utile · critiques IP {stats.get("instant_crits",0):.2f}.</p>'
         h+='<p>Talents énergie/poison : '+escape(', '.join(f'{n} {x["rogue"].get("talents_energie",{}).get(k,0)}/{maxi}' for k,n,maxi in TALENTS_ENERGIE))+'</p>'
         h+=f'<p>Stormshroud : {stats.get("stormshroud_procs",0):.2f} procs · Felstriker : {stats.get("felstriker_procs",0):.2f} · Hand of Justice : {stats.get("hoj_procs",0):.2f} · Marque : {stats.get("mark_paiements",0):.2f} paiements.</p>'
+        h+=f'<p>Croisé : {stats.get("crusader_procs",0):.2f} procs · AP : {x["rogue"]["ap"]:.1f} (hors buffs temporaires) · critique mêlée : {100*x["boss"]["jaune"].get("crit",0):.2f}% (hors modificateurs au combat) · hâte : {(x["rogue"]["haste"]-1)*100:.2f}%.</p>'
+        if x['rogue'].get('ap_activables'):
+            h+='<p>Bijoux AP : '+escape(', '.join(f'{o["nom"]} : {stats.get(o["nom"]+"_uses",0):.2f} utilisations' for o in x['rogue']['ap_activables']))+'</p>'
         if 'arbre' in x['rogue']:
             h+='<p>Arbre : '+escape(', '.join(f'{k} {v}' for k,v in x['rogue']['arbre'].items() if v))+'</p>'
         actifs=x['buffs']
@@ -206,15 +216,19 @@ def page(v=None,r=None,erreur=''):
     conso+=menu(v,'food','Nourriture',[(0,'Aucune')]+[(id,consommable(id)['name']) for id in NOURRITURES if id],[0],True)
     conso+=champ(v,'zone','Zone ID (flacons conditionnels)',0,0,999999)
     for k in ('enchant_mh','enchant_oh'):
-        conso+=menu(v,k,k,[(0,'Aucun'),(2563,'+15 force'),(2564,'+15 agilité')],[0],True)
+        conso+=menu(v,k,k,[(0,'Aucun'),(2563,'+15 force'),(2564,'+15 agilité'),(1900,'Croisé'),(803,'Arme flamboyante'),(1898,'Vol de vie')],[0],True)
+    for slot in TYPES_ENCHANT:
+        conso+=menu(v,'enchant_'+slot,'Enchantement '+SLOTS[slot],[(0,'Aucun')]+[(i,o['name']+' | P'+str(o.get('phase','?'))) for i,o in enchants_slot(slot).items()],[0])
     conso+=menu(v,'frenzy','Major Frenzy Potion',[(0,'Non'),(1,'Oui : +80 AP / 30s')],[0],True)
     conso+=menu(v,'tea','Thistle Tea',[(0,'Non'),(1,'Oui : +100 énergie')],[0],True)
     param=menu(v,'phase','Phase maximum',[(1,'Phase 1'),(2,'Phase 1 + 2')],[1])
-    param+=menu(v,'race','Race (racial actif uniquement)',list(RACES.items()),['neutre'],True)
+    param+=menu(v,'race','Race (effets DPS partiels)',list(RACES.items()),['neutre'],True)
     param+=menu(v,'finisher','Finisher principal',[('Eviscerate','Éviscération'),('Rupture','Rupture'),('Death Mark','Marque de mort')],['Eviscerate'])
     param+=menu(v,'ouverture','Ouverture',[('aucune','Aucune'),('Garrote','Garrot')],['aucune'])
     param+=menu(v,'creature','Type de cible',[('autre','Autre'),('bete','Bête'),('elementaire','Élémentaire')],['autre'])
     param+=menu(v,'saignements','Saignements autorisés',[(0,'Non'),(1,'Oui')],[1])
+    param+=champ(v,'feu','Dégâts Feu conservés (%)',100,0,100,0.1)
+    param+=champ(v,'ombre','Dégâts Ombre conservés (%)',100,0,100,0.1)
     param+=champ(v,'sante_max','Santé max (racial Mort-vivant)',3000,1,20000)
     param+=menu(v,'shank','Surin automatique à énergie basse',[(0,'Non'),(1,'Oui')],[1])
     param+=menu(v,'mutilate_mode','Toucher Estropier (hypothèse)',[('commun','Jet commun (WoWSims)'),('independant','Deux jets (v0.5)')],['commun'])
