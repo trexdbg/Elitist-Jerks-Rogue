@@ -9,7 +9,7 @@ import os
 from equipement import (EMPLACEMENTS, objets, autorise, avertissements_objet,
                         consommable, ELIXIRS, NOURRITURES, ENCHANTS_DAGUE)
 from optimiseur import generer, optimiser
-from moteur import RACES
+from moteur import RACES, TALENTS_ENERGIE
 from profils import ROGUE, BOSS
 
 DEFAUTS = {
@@ -53,6 +53,10 @@ def nombre(v, cle, d, lo, hi):
 
 def calcul(v):
     phase = entier(v, 'phase', 1, 1, 2)
+    if 'soumis' in v:
+        manquants = [k for k in (*EMPLACEMENTS, 'rotation', 'poisons', 'builder', 'race', 'oh_talent', 'elixir', 'food', 'enchant_mh', 'enchant_oh', 'frenzy', 'tea') if not v.get(k)]
+        if manquants:
+            raise ValueError('Sélection obligatoire (choisir Vide/Aucun si disponible) : ' + ', '.join(manquants))
     try:
         choix = {k: [int(x) for x in v.get(k, DEFAUTS[k])] for k in EMPLACEMENTS}
         rotations = [int(x) for x in v.get('rotation', ['1','3','5'])]
@@ -70,6 +74,13 @@ def calcul(v):
         raise ValueError('Race non prise en charge.')
     r, b = deepcopy(ROGUE), deepcopy(BOSS)
     r['mutilate_talents'] = {k: entier(v,k,0,0,maxi) for k,_,maxi in TALENTS_MUTILATE}
+    r['talents_energie'] = {k: entier(v,k,0,0,maxi) for k,_,maxi in TALENTS_ENERGIE}
+    r['shank'] = bool(entier(v,'shank',1,0,1))
+    r['crit_poison'] = nombre(v,'crit_poison',0,0,100)/100
+    r['mutilate_mode'] = v.get('mutilate_mode',['commun'])[-1]
+    if r['mutilate_mode'] not in ('commun','independant'):
+        raise ValueError('Modèle de toucher Estropier invalide.')
+    b['poison_externe'] = bool(entier(v,'poison_externe',0,0,1))
     # Base nue : le joueur saisit AP et crit HORS force/agilité ajoutées ici.
     r.update(ap=nombre(v,'base_ap',180,0,5000), haste=1, t0=0, t05=0)
     b.update(duree=entier(v,'duree',180,10,600), armure_effective=nombre(v,'armure',2500,0,50000),
@@ -140,6 +151,9 @@ def resultats_html(r):
             h+=f'<p>Estropier : {casts:.1f} casts · {poisoned:.1f}% sur cible empoisonnée · {stats.get("seal_fate_procs",0):.1f} Destin scellé · {stats.get("Mutilate_cp_perdus",0):.1f} CP perdus au cap.</p>'
             h+='<p>Talents isolés : '+escape(', '.join(f'{n} {x["rogue"].get("mutilate_talents",{}).get(k,0)}/{maxi}' for k,n,maxi in TALENTS_MUTILATE))+'</p>'
         h+=f'<p>Racial : {escape(RACES[x["rogue"].get("race","neutre")])} · {a["stats"].get("racial_uses",0):.2f} utilisations · {a["stats"].get("racial_secondes",0):.1f} s actives.</p>'
+        stats=a['stats']
+        h+=f'<p>Surin : {stats.get("Shank_casts",0):.2f} casts · énergie utile {stats.get("shank_utile",0):.2f} · Toxine {stats.get("venom_secondes",0):.2f} s · Boot Knife {stats.get("boot_procs",0):.2f} procs · Frappes implacables {stats.get("relentless_utile",0):.2f} énergie utile · critiques IP {stats.get("instant_crits",0):.2f}.</p>'
+        h+='<p>Talents énergie/poison : '+escape(', '.join(f'{n} {x["rogue"].get("talents_energie",{}).get(k,0)}/{maxi}' for k,n,maxi in TALENTS_ENERGIE))+'</p>'
         actifs=x['buffs']
         conso=[consommable(actifs[k])['name'] for k in ('elixir','food') if actifs.get(k)]
         if actifs.get('frenzy'):
@@ -182,6 +196,10 @@ def page(v=None,r=None,erreur=''):
     conso+=menu(v,'tea','Thistle Tea',[(0,'Non'),(1,'Oui : +100 énergie')],[0],True)
     param=menu(v,'phase','Phase maximum',[(1,'Phase 1'),(2,'Phase 1 + 2')],[1])
     param+=menu(v,'race','Race (racial actif uniquement)',list(RACES.items()),['neutre'],True)
+    param+=menu(v,'shank','Surin automatique à énergie basse',[(0,'Non'),(1,'Oui')],[1])
+    param+=menu(v,'mutilate_mode','Toucher Estropier (hypothèse)',[('commun','Jet commun (WoWSims)'),('independant','Deux jets (v0.5)')],['commun'])
+    param+=menu(v,'poison_externe','Poison persistant externe sur la cible',[(0,'Non'),(1,'Oui, permanent')],[0])
+    param+=champ(v,'crit_poison','Critique magique effectif des poisons, hors Malice (%)',0,0,100,0.1)
     param+=menu(v,'builder','Générateur de CP (plusieurs pour comparer)',BUILDERS,['Sinister Strike','Mutilate'],True)
     param+=menu(v,'rotation','Slice and Dice (CP, 0 = désactivé)',[(i,str(i)) for i in range(6)],[1,3,5],True)
     param+=menu(v,'poisons','Poisons MH / OH',[(k,' / '.join(p)) for k,p in POISONS.items()],['id','di','ii'],True)
@@ -192,16 +210,17 @@ def page(v=None,r=None,erreur=''):
         ('k2','Finalistes',5,1,20),('n3','Combats étape 3',20000,10,20000),
         ('coeurs','Processus CPU',min(4,os.cpu_count() or 1),1,4),('graine','Graine',0,0,2147483647)))
     talent_html=''.join(menu(v,k,n,[(i,f'{i}/{maxi}') for i in range(maxi+1)],[0]) for k,n,maxi in TALENTS_MUTILATE)
+    talent_energie_html=''.join(menu(v,k,n,[(i,f'{i}/{maxi}') for i in range(maxi+1)],[0]) for k,n,maxi in TALENTS_ENERGIE)
     err=f'<p class="error">{escape(erreur)}</p>' if erreur else ''
     checked='checked' if 'strict' in v else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Optimiseur Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
 <header><div class="eyebrow">WOW FOREVER / RECHERCHE DE BUILDS</div><h1>Optimiseur <span>dagues</span></h1><a href="/">Comparaison manuelle</a></header>
-<aside>Prototype v0.5 : Estropier et Attaque pernicieuse, Éviscération et Débiter. Classement partiel. Tables de boss et stats nues hypothétiques. Seuls les raciaux actifs Orc/Troll sont simulés ; stats nues à saisir. Les procs d'objets, arbres complets, autres buffs temporaires ne sont pas encore calculés. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
-{err}{resultats_html(r)}<form action="/optimiseur" method="post"><h2 class="section-title">Équipement candidat</h2><section class="panel gear-grid">{gear}</section>
+<aside>Prototype v0.6 : Estropier et Attaque pernicieuse, Éviscération et Débiter. Classement partiel. Tables de boss et stats nues hypothétiques. Seuls les raciaux actifs Orc/Troll sont simulés ; stats nues à saisir. Les procs d'objets, arbres complets, autres buffs temporaires ne sont pas encore calculés. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
+{err}{resultats_html(r)}<form action="/optimiseur" method="post"><input type="hidden" name="soumis" value="1"><h2 class="section-title">Équipement candidat</h2><section class="panel gear-grid">{gear}</section>
 <h2 class="section-title">Personnage et rencontre</h2><section class="panel fields">{base}</section>
 <h2 class="section-title">Buffs et consommables</h2><section class="panel"><p>Sommes de buffs permanents après vérification des cumuls. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
 <h2 class="section-title">Assassinat · talents Estropier</h2><section class="panel"><p class="muted">Rangs isolés appliqués à Estropier uniquement. Aucun contrôle des prérequis, du budget de 51 points ou des effets sur les autres techniques : ce n’est pas encore un arbre légal.</p><div class="fields">{talent_html}</div></section>
-<h2 class="section-title">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><button type="submit">Rechercher les meilleurs builds</button></section>
+<h2 class="section-title">Talents énergie, poisons et dégâts</h2><section class="panel"><p class="muted">Rangs isolés, sans validation de l’arbre. Critique des poisons instantanés seulement ; les valeurs magiques effectives restent à saisir.</p><div class="fields">{talent_energie_html}</div></section><h2 class="section-title">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><button type="submit">Rechercher les meilleurs builds</button></section>
 <p class="muted">Calcul local potentiellement long. Progression affichée dans la console Python. Ne pas fermer la console. L'échantillonnage et les éliminations sont heuristiques.</p></form></main><script>{GEAR_SCRIPT}</script></body></html>'''
 
 # Filtre local : ne pas masquer une option déjà sélectionnée (soumise au serveur).
