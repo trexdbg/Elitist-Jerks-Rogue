@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!root) return;
   const form = root.closest('form'), $ = id => document.getElementById(id);
   const data = JSON.parse($('cb-data').textContent);
-  const {catalogue, labels, trees, races} = data;
+  const {catalogue, labels, trees, races, descriptions} = data;
   const fields = name => form.elements.namedItem(name);
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -169,6 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
       el('span','',trees.map(t=>sum(t.talents)).join(' / ')),
       button('Tout réinitialiser',()=>{ranks={};renderTalents();},'cb-secondary'));
     wrap.append(top,el('p','muted','Clic : +1 · clic droit ou Maj+clic : −1. Les boutons − sont accessibles au clavier. Chaque rangée exige 5 points supplémentaires dans la branche.'));
+    const detail=el('p','cb-talent-detail','Survole un talent ou utilise Tab pour lire son effet au rang maximum.');wrap.append(detail);
     const grid=el('div','cb-trees');
     trees.forEach(tree=>{
       const panel=el('div','cb-tree '+tree.name.toLowerCase()), heading=el('div','cb-tree-heading');
@@ -192,8 +193,10 @@ document.addEventListener('DOMContentLoaded', () => {
         cell.style.gridRow=String(t.location.rowIdx+1);cell.style.gridColumn=String(t.location.colIdx+1);
         const b=button('',e=>changeTalent(t,e.shiftKey?-1:1),'cb-talent-add');
         b.dataset.talent=t.fieldName;b.setAttribute('aria-label',t.fancyName+' '+n+' sur '+t.maxPoints);
-        b.title=t.fancyName+' · '+n+'/'+t.maxPoints+'\nPalier : '+5*t.location.rowIdx+' points'+(p?'\nPrérequis : '+p.fancyName+' '+p.maxPoints+'/'+p.maxPoints:'')+'\nEffet détaillé : ouvrir la fiche.';
+        b.title=t.fancyName+' · '+n+'/'+t.maxPoints+'\nPalier : '+5*t.location.rowIdx+' points'+(p?'\nPrérequis : '+p.fancyName+' '+p.maxPoints+'/'+p.maxPoints:'')+'\nRang maximum : '+(descriptions[t.fieldName]||'Voir la fiche')+'\nEffet détaillé : ouvrir la fiche.';
         b.append(el('span','cb-talent-glyph',tree.name==='Combat'?'⚔':tree.name==='Assassination'?'✦':'◈'),el('strong','',t.fancyName),el('small','',n+'/'+t.maxPoints));
+        const showDetail=()=>{detail.textContent=t.fancyName+' · '+n+'/'+t.maxPoints+' · Rang max : '+(descriptions[t.fieldName]||'Voir la fiche');};
+        b.addEventListener('mouseenter',showDetail);b.addEventListener('focus',showDetail);
         b.addEventListener('contextmenu',e=>{e.preventDefault();changeTalent(t,-1);});
         const minus=button('−',()=>changeTalent(t,-1),'cb-minus');minus.disabled=!n;minus.setAttribute('aria-label','Retirer '+t.fancyName);
         const link=el('a','cb-spell','↗');link.href='https://www.wowhead.com/forever/spell='+t.spellId;link.target='_blank';link.rel='noopener noreferrer';link.setAttribute('aria-label','Fiche '+t.fancyName);
@@ -233,4 +236,5 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   renderRace();renderGear();renderTalents();
   native.hidden=true;fields('builder').disabled=false;
+  const legacy=fields('oh_talent');if(legacy)legacy.closest('label').hidden=true;
 });
