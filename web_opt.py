@@ -19,6 +19,13 @@ DEFAUTS = {
     'mh': [12783, 13368, 12590], 'oh': [13368, 18392, 12590],
     'distance': [12651],
 }
+BUILDERS = [('Sinister Strike', 'Attaque pernicieuse'), ('Mutilate', 'Estropier (Assassinat)')]
+TALENTS_MUTILATE = [('seal_fate','Destin scellé',3), ('lethality','Mortalité',2),
+                   ('opportunity','Opportunité',5), ('puncturing','Blessures perforantes',3)]
+SLOTS = {'tete':'Tête','cou':'Cou','epaules':'Épaules','cape':'Dos','torse':'Torse',
+         'poignets':'Poignets','mains':'Mains','taille':'Taille','jambes':'Jambes','pieds':'Pieds',
+         'bague1':'Anneau 1','bague2':'Anneau 2','bijou1':'Bijou 1','bijou2':'Bijou 2',
+         'mh':'Dague main droite','oh':'Dague main gauche','distance':'Distance'}
 POISONS = {'id': ('instant', 'deadly'), 'di': ('deadly', 'instant'),
            'ii': ('instant', 'instant'), 'dd': ('deadly', 'deadly')}
 
@@ -54,7 +61,11 @@ def calcul(v):
         raise ValueError('Sélection invalide.')
     if any(x not in (0, 1, 2, 3, 4, 5) for x in rotations) or any(x not in (0.5, 1.0) for x in talents):
         raise ValueError('Rotation ou talent invalide.')
+    builders = v.get('builder', ['Sinister Strike'])
+    if not builders or any(x not in dict(BUILDERS) for x in builders):
+        raise ValueError('Générateur invalide.')
     r, b = deepcopy(ROGUE), deepcopy(BOSS)
+    r['mutilate_talents'] = {k: entier(v,k,0,0,maxi) for k,_,maxi in TALENTS_MUTILATE}
     # Base nue : le joueur saisit AP et crit HORS force/agilité ajoutées ici.
     r.update(ap=nombre(v,'base_ap',180,0,5000), haste=1, t0=0, t05=0)
     b.update(duree=entier(v,'duree',180,10,600), armure_effective=nombre(v,'armure',2500,0,50000),
@@ -77,7 +88,8 @@ def calcul(v):
     buffs['variantes'] = [dict(zip(categories, a)) for a in product(*axes)]
     graine = entier(v,'graine',0,0,2147483647)
     builds,total,rejetes = generer(choix,r,b,buffs,rotations,poisons,talents,
-                                   entier(v,'limite',400,1,2000),graine,phase,'strict' in v)
+                                   entier(v,'limite',400,1,2000),graine,phase,'strict' in v,
+                                   builders=builders)
     n1 = entier(v,'n1',500,10,20000)
     n2 = entier(v,'n2',5000,10,20000)
     n3 = entier(v,'n3',20000,10,20000)
@@ -113,10 +125,16 @@ def resultats_html(r):
     h+='<p>'+ ' → '.join(f'{x["candidats"]} builds × {x["combats"]} combats' for x in hist)+'</p>'
     for i,x in enumerate(res,1):
         a=x['resultat']
-        h+=f'<details {"open" if i==1 else ""}><summary>{i}. {a["dps"]:.2f} ± {a["marge_95"]:.2f} DPS | SnD {x["rotation"]} CP | {escape("/".join(x["poisons"]))} | OH {100*x["oh"]:.0f}%</summary>'
+        h+=f'<details {"open" if i==1 else ""}><summary>{i}. {a["dps"]:.2f} ± {a["marge_95"]:.2f} DPS | {escape(dict(BUILDERS).get(x.get("builder"), "Attaque pernicieuse"))} | SnD {x["rotation"]} CP | {escape("/".join(x["poisons"]))} | OH {100*x["oh"]:.0f}%</summary>'
         h+='<p>Équipement :</p><ul>'+''.join(f'<li>{escape(k)} : {escape(noms.get(id,"Vide"))} ({id})</li>' for k,id in x['ids'].items())+'</ul>'
         h+='<p>DPS par source : '+escape(', '.join(f'{k}: {d:.2f}' for k,d in a['dps_sources'].items()))+'</p>'
         h+=f'<p>AP hors bonus T0 : {x["rogue"]["ap"]:.1f} · Procs set : {a["stats"].get("set_procs",0):.2f} · Énergie set utile : {a["stats"].get("set_energie_utile",0):.2f}</p>'
+        if x.get('builder') == 'Mutilate':
+            stats = a['stats']
+            casts = stats.get('Mutilate_casts', 0)
+            poisoned = 100 * stats.get('Mutilate_poisoned_casts',0) / casts if casts else 0
+            h+=f'<p>Estropier : {casts:.1f} casts · {poisoned:.1f}% sur cible empoisonnée · {stats.get("seal_fate_procs",0):.1f} Destin scellé · {stats.get("Mutilate_cp_perdus",0):.1f} CP perdus au cap.</p>'
+            h+='<p>Talents isolés : '+escape(', '.join(f'{n} {x["rogue"].get("mutilate_talents",{}).get(k,0)}/{maxi}' for k,n,maxi in TALENTS_MUTILATE))+'</p>'
         actifs=x['buffs']
         conso=[consommable(actifs[k])['name'] for k in ('elixir','food') if actifs.get(k)]
         if actifs.get('frenzy'):
@@ -140,7 +158,7 @@ def page(v=None,r=None,erreur=''):
             if autorise(o,k,2):
                 suffix=' [effet à intégrer]' if avertissements_objet(o) else ''
                 options.append((o['id'],f'{o["name"]} | ilvl {o["scalingOptions"]["0"]["ilvl"]} | P{o.get("phase","?")}{suffix}'))
-        gear+=menu(v,k,k,options,DEFAUTS[k],True)
+        gear+=f'<div class="gear-slot"><h3>{SLOTS[k]}</h3><input class="gear-search" type="search" placeholder="Filtrer par nom ou ilvl" aria-label="Filtrer {SLOTS[k]}"><span class="gear-count muted" aria-live="polite"></span>{menu(v,k,"Objets candidats",options,DEFAUTS[k],True)}</div>'
     base=''.join(champ(v,k,n,d,lo,hi,pas) for k,n,d,lo,hi,pas in (
         ('base_ap','AP nu hors force/agi',180,0,5000,1),('force_base','Force nue',70,0,500,1),
         ('agi_base','Agilité nue',130,0,500,1),('base_crit','Critique nu hors agilité (%)',5,0,100,0.1),
@@ -158,6 +176,7 @@ def page(v=None,r=None,erreur=''):
     conso+=menu(v,'frenzy','Major Frenzy Potion',[(0,'Non'),(1,'Oui : +80 AP / 30s')],[0],True)
     conso+=menu(v,'tea','Thistle Tea',[(0,'Non'),(1,'Oui : +100 énergie')],[0],True)
     param=menu(v,'phase','Phase maximum',[(1,'Phase 1'),(2,'Phase 1 + 2')],[1])
+    param+=menu(v,'builder','Générateur de CP (plusieurs pour comparer)',BUILDERS,['Sinister Strike','Mutilate'],True)
     param+=menu(v,'rotation','Slice and Dice (CP, 0 = désactivé)',[(i,str(i)) for i in range(6)],[1,3,5],True)
     param+=menu(v,'poisons','Poisons MH / OH',[(k,' / '.join(p)) for k,p in POISONS.items()],['id','di','ii'],True)
     param+=menu(v,'oh_talent','Dual Wield Specialization isolé (pas un arbre complet)',[(0.5,'0/2 : 50%'),(1.0,'2/2 : 100%')],[1.0],True)
@@ -166,13 +185,36 @@ def page(v=None,r=None,erreur=''):
         ('k1','Présélectionnés',40,1,100),('n2','Combats étape 2',5000,10,20000),
         ('k2','Finalistes',5,1,20),('n3','Combats étape 3',20000,10,20000),
         ('coeurs','Processus CPU',min(4,os.cpu_count() or 1),1,4),('graine','Graine',0,0,2147483647)))
+    talent_html=''.join(menu(v,k,n,[(i,f'{i}/{maxi}') for i in range(maxi+1)],[0]) for k,n,maxi in TALENTS_MUTILATE)
     err=f'<p class="error">{escape(erreur)}</p>' if erreur else ''
     checked='checked' if 'strict' in v else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Optimiseur Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
 <header><div class="eyebrow">WOW FOREVER / RECHERCHE DE BUILDS</div><h1>Optimiseur <span>dagues</span></h1><a href="/">Comparaison manuelle</a></header>
-<aside>Prototype v0.4 : classement partiel, Sinister Strike / Eviscerate / SnD seulement. Tables de boss et stats nues hypothétiques. Les procs d'objets, arbres complets, autres buffs temporaires ne sont pas encore calculés. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
-{err}{resultats_html(r)}<form action="/optimiseur" method="post"><h2 class="section-title">Équipement candidat</h2><section class="panel fields">{gear}</section>
+<aside>Prototype v0.5 : Estropier et Attaque pernicieuse, Éviscération et Débiter. Classement partiel. Tables de boss et stats nues hypothétiques. Les procs d'objets, arbres complets, autres buffs temporaires ne sont pas encore calculés. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
+{err}{resultats_html(r)}<form action="/optimiseur" method="post"><h2 class="section-title">Équipement candidat</h2><section class="panel gear-grid">{gear}</section>
 <h2 class="section-title">Personnage et rencontre</h2><section class="panel fields">{base}</section>
 <h2 class="section-title">Buffs et consommables</h2><section class="panel"><p>Sommes de buffs permanents après vérification des cumuls. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
+<h2 class="section-title">Assassinat · talents Estropier</h2><section class="panel"><p class="muted">Rangs isolés appliqués à Estropier uniquement. Aucun contrôle des prérequis, du budget de 51 points ou des effets sur les autres techniques : ce n’est pas encore un arbre légal.</p><div class="fields">{talent_html}</div></section>
 <h2 class="section-title">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><button type="submit">Rechercher les meilleurs builds</button></section>
-<p class="muted">Calcul local potentiellement long. Progression affichée dans la console Python. Ne pas fermer la console. L'échantillonnage et les éliminations sont heuristiques.</p></form></main></body></html>'''
+<p class="muted">Calcul local potentiellement long. Progression affichée dans la console Python. Ne pas fermer la console. L'échantillonnage et les éliminations sont heuristiques.</p></form></main><script>{GEAR_SCRIPT}</script></body></html>'''
+
+# Filtre local : ne pas masquer une option déjà sélectionnée (soumise au serveur).
+GEAR_SCRIPT = """
+document.querySelectorAll('.gear-slot').forEach(slot => {
+  const input = slot.querySelector('.gear-search');
+  const select = slot.querySelector('select');
+  const count = slot.querySelector('.gear-count');
+  function refresh() {
+    const query = input.value.toLocaleLowerCase().trim();
+    let visible = 0;
+    for (const opt of select.options) {
+      opt.hidden = !opt.selected && !opt.textContent.toLocaleLowerCase().includes(query);
+      if (!opt.hidden) visible++;
+    }
+    count.textContent = select.selectedOptions.length + ' sélectionné(s) · ' + visible + ' visible(s)';
+  }
+  input.addEventListener('input', refresh);
+  select.addEventListener('change', refresh);
+  refresh();
+});
+"""
