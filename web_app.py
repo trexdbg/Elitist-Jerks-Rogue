@@ -197,8 +197,8 @@ def page(valeurs=None, resultats=None, erreur='', secondes=None):
     valeurs = valeurs or {}
     message = f'<p class="error" role="alert">{escape(erreur)}</p>' if erreur else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Elitist Jerks Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><p><a href="/optimiseur">Ouvrir l’optimiseur de builds dagues</a></p><span class="tag">Prototype v0.4</span></header>
-<aside>Modèle expérimental : profils fictifs, rotation Combat simplifiée. Pas de BiS ni de DPS validé en jeu. Les trois spécialisations et les objets réels restent à intégrer. Les pourcentages de combat saisis sont déjà effectifs, après toucher/expertise.</aside>
+<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><p><a href="/optimiseur">Ouvrir le Character Builder · équipement, talents et races</a></p><span class="tag">Prototype v0.5</span></header>
+<aside>Modèle expérimental : profils fictifs, rotation Combat simplifiée. Pas de BiS ni de DPS validé en jeu. Le Character Builder dispose du catalogue d’objets et des arbres de talents ; les effets de combat restent partiels. Les pourcentages de combat saisis sont déjà effectifs, après toucher/expertise.</aside>
 {message}<h2 class="section-title" id="resultats">Résultats</h2>{resultats_html(resultats, secondes)}
 <form action="/simulate#resultats" method="post"><div class="section-head"><h2>Configurations</h2><a href="/">Réinitialiser</a></div><div class="grid">{carte_rogue(valeurs,'a','Profil A · référence')}{carte_rogue(valeurs,'b','Profil B · comparaison')}</div>
 <h2 class="section-title">Rencontres</h2><div class="grid">{carte_boss(valeurs,'x','Boss 1 · standard')}{carte_boss(valeurs,'y','Boss 2 · personnalisable')}</div>
@@ -252,7 +252,7 @@ class Serveur(BaseHTTPRequestHandler):
 
 
 def lancer():
-    adresse = 'http://127.0.0.1:8765/'
+    adresse = 'http://127.0.0.1:8765/optimiseur'
     with HTTPServer(('127.0.0.1',8765), Serveur) as serveur:
         print('Interface locale : '+adresse+' (Ctrl+C pour quitter)')
         Timer(0.5, lambda: webbrowser.open(adresse)).start()
