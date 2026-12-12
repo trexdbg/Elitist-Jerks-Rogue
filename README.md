@@ -77,3 +77,7 @@ Interface : jusqu'à 20 000 combats par scénario (80 000 au total), 1 à 4 proc
 ## Optimiseur v0.4
 
 Depuis l'interface locale, ouvrir **Optimiseur de builds dagues**. Sélection des objets par emplacement, buffs permanents, consommables, enchantements statiques, recherche progressive et parallèle. [Documentation et limites](docs/optimiseur_v04.md). Classement partiel (effets manquants signalés), pas un BiS validé.
+
+## v0.5 — Estropier et raciaux
+
+Générateur Estropier rang 3 spécifique à Forever (hotfix du 7 décembre), deux frappes et quatre talents isolés. Comparaison multi-builds et manuelle, raciaux actifs Orc/Troll, filtre par emplacement et nouveaux indicateurs. [Mécaniques, provenance et limites](docs/v05_estropier.md). Les arbres de talents complets, Surin/Toxine et les autres raciaux ne sont pas encore simulés ; aucun BiS validé.
