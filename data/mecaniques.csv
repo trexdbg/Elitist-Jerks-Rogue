@@ -41,7 +41,6 @@ sort,Death Mark,cap_base,156,degats,MODELE,C1,avant facteurs crit et 1.5; a veri
 sort,Death Mark,cap_par_cp,245,degats/CP,MODELE,C1,avant facteurs crit et 1.5; a verifier
 sort,Death Mark,facteur_cap,1.5,multiplicateur,MODELE,C1,facteur utilise dans le sim; ne pas appliquer le hotfix deux fois
 sort,Shank,energie_cout,5,energie,CLIENT,D6,
-sort,Shank,energie_gain_rang_max,25,energie,CLIENT,D6,a confirmer build live
 sort,Shank,coef_arme,0.5,multiplicateur,CLIENT,D1;D6,off-hand; traitement de la penalite OH a confirmer
 sort,Shank,cooldown,10,secondes,CLIENT,D6,avant talent
 talent,Aggression,bonus_rang_1,1.1,multiplicateur,OFFICIEL,B1,Eviscerate et Sinister Strike
@@ -89,3 +88,18 @@ racial,Blood Fury,cd,120,secondes,OFFICIEL,V05,
 racial,Berserking,haste_mult,1.10,multiplicateur,CLIENT,V05,Troll
 racial,Berserking,duree,15,secondes,OFFICIEL,V05,
 racial,Berserking,cd,180,secondes,CLIENT,V05,
+sort,Shank,energie_gain_rang_max,25,energie,CLIENT,V06,rang 2 niveau 44
+sort,Shank,gcd,1,secondes,MODELE,V06,a confirmer
+talent,Flash of Steel,energie_par_rang,3,energie,CLIENT,V06,5 rangs
+talent,Flash of Steel,reduction_cd_par_rang,0.4,secondes,CLIENT,V06,5 rangs
+talent,Boot Knife,chance_par_rang,0.2,fraction,CLIENT,V06,5 rangs
+talent,Relentless Strikes,chance_par_cp_par_rang,0.04,fraction,CLIENT,V06,5 rangs
+talent,Ruthlessness,chance_par_rang,0.2,fraction,CLIENT,V06,3 rangs
+talent,Vigor,energie_max_par_rang,5,energie,CLIENT,V06,2 rangs
+talent,Malice,crit_par_rang,0.01,fraction,CLIENT,V06,attaques et poisons
+talent,Vile Poisons,degats_par_rang,0.04,fraction,CLIENT,V06,5 rangs
+talent,Improved Poisons,chance_par_rang,0.02,fraction,CLIENT,V06,charges non simulees
+talent,Coup de Grace,bonus_eviscerate_rang_1,1.07,multiplicateur,CLIENT,V06,
+talent,Coup de Grace,bonus_eviscerate_rang_2,1.13,multiplicateur,CLIENT,V06,
+talent,Coup de Grace,bonus_eviscerate_rang_3,1.20,multiplicateur,CLIENT,V06,
+poison,Instant Poison,crit_mult,1.5,multiplicateur,MODELE,V06,a confirmer
