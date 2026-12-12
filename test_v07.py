@@ -91,6 +91,20 @@ class TestsV07(unittest.TestCase):
         b['creature']='bete'
         self.assertAlmostEqual(simuler(r,b)['degats']['Sinister Strike'],168*1.05)
 
+    def test_enchantement_et_bijou(self):
+        r,b=self.config(20)
+        r.update(enchants_arme=[1900,803],ap_activables=[
+            {'nom':'A','ap':100,'duree':5,'cd':120,'partage':10},
+            {'nom':'B','ap':100,'duree':5,'cd':120,'partage':10}])
+        with patch('moteur.random.Random.random',return_value=0):
+            x=simuler(r,b)
+        self.assertGreater(x['stats']['crusader_procs'],0)
+        self.assertGreater(x['degats']['Fiery Weapon'],0)
+        self.assertEqual(x['stats']['A_uses'],1)
+        self.assertEqual(x['stats']['B_uses'],1)
+        self.assertEqual(x['stats']['A_secondes'],5)
+        self.assertIn('Croisé',page())
+
     def test_energie(self):
         r,b=self.config(180)
         r.update(shank=True,stormshroud=3,hoj=True,felstriker=[True,False],race='gnome',finisher='Death Mark')
