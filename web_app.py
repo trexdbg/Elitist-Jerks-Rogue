@@ -12,7 +12,7 @@ from time import perf_counter
 import webbrowser
 from threading import Timer
 
-from moteur import comparer
+from moteur import comparer, configurer_builder
 from profils import ROGUE, BOSS
 import web_opt
 
@@ -95,6 +95,10 @@ def profil_rogue(valeurs, prefixe):
             raise ValueError('Dégâts min. supérieurs aux dégâts max.')
         a['normalisation'] = float(choix(valeurs, p+'type', str(a['normalisation']), ('1.7', '2.4')))
         a['poison'] = choix(valeurs, p+'poison', a['poison'], ('instant', 'deadly', 'aucun'))
+    builder = choix(valeurs, prefixe+'_builder', 'Sinister Strike', ('Sinister Strike','Mutilate'))
+    configurer_builder(r, builder)
+    r['mutilate_talents'] = {k:int(nombre(valeurs,prefixe+'_'+k,0,0,maxi))
+                           for k,_,maxi in web_opt.TALENTS_MUTILATE}
     return r, v
 
 
@@ -150,6 +154,10 @@ def carte_rogue(valeurs, p, titre):
                    for c,n,d,lo,hi,pas in CHAMPS_ROGUE)
     html += select(valeurs,p+'_mode','Modèle de proc set','ppm',[('ppm','PPM normalisé'),('fixe','Chance fixe')])
     html += select(valeurs,p+'_tick','Tick énergie (hypothèse)','2',[('2','20 énergie / 2 s'),('0.1','1 énergie / 0,1 s')])
+    html += select(valeurs,p+'_builder','Générateur de CP','Sinister Strike',web_opt.BUILDERS)
+    html += ''.join(select(valeurs,p+'_'+k,n+' (Estropier seulement)','0',
+                          [(str(i),f'{i}/{maxi}') for i in range(maxi+1)])
+                    for k,n,maxi in web_opt.TALENTS_MUTILATE)
     armes = ''
     for i, a in enumerate(ROGUE['armes']):
         pre = f'{p}_{i}_'
@@ -157,7 +165,7 @@ def carte_rogue(valeurs, p, titre):
         h += select(valeurs,pre+'type','Normalisation',str(a['normalisation']),[('1.7','Dague (1,7)'),('2.4','Autre 1M (2,4)')])
         h += select(valeurs,pre+'poison','Poison',a['poison'],[('instant','Instant Poison'),('deadly','Deadly Poison'),('aucun','Aucun')])
         armes += f'<h3>{["Main droite", "Main gauche"][i]}</h3><div class="fields">{h}</div>'
-    return f'<section class="panel"><h2>{titre}</h2><p class="muted">Sinister Strike · Eviscerate · Slice and Dice</p><div class="fields">{html}</div>{armes}</section>'
+    return f'<section class="panel"><h2>{titre}</h2><p class="muted">Générateur au choix · Éviscération · Débiter. Estropier nécessite deux dagues.</p><div class="fields">{html}</div>{armes}</section>'
 
 
 def carte_boss(valeurs, p, titre):
@@ -186,7 +194,7 @@ def resultats_html(resultats, secondes=None):
         for s in sorted(set(a['dps_sources']) | set(b['dps_sources'])):
             x,y = (r['dps_sources'].get(s,0) for r in (a,b))
             h += f'<tr><td>{escape(s)} (DPS)</td><td>{x:.2f}<div class="bar" style="width:{100*x/maximum:.2f}%"></div></td><td>{y:.2f}<div class="bar alt" style="width:{100*y/maximum:.2f}%"></div></td></tr>'
-        for cle, nom in [('set_procs','Procs T0/T0.5'),('set_energie_brut','Énergie set brute'),('set_energie_utile','Énergie set utile'),('energie_perdue','Énergie totale perdue au cap'),('snd_secondes','Slice and Dice (%)')]:
+        for cle, nom in [('Mutilate_casts','Estropier : casts'),('Mutilate_poisoned_casts','Estropier : cible empoisonnée'),('seal_fate_procs','Destin scellé : procs'),('Mutilate_cp_perdus','Estropier : CP perdus'),('set_procs','Procs T0/T0.5'),('set_energie_brut','Énergie set brute'),('set_energie_utile','Énergie set utile'),('energie_perdue','Énergie totale perdue au cap'),('snd_secondes','Slice and Dice (%)')]:
             facteur = 100/resultats[i][1] if cle=='snd_secondes' else 1
             h += f'<tr><td>{nom}</td><td>{a["stats"].get(cle,0)*facteur:.2f}</td><td>{b["stats"].get(cle,0)*facteur:.2f}</td></tr>'
         h += '</tbody></table></section>'
@@ -197,8 +205,8 @@ def page(valeurs=None, resultats=None, erreur='', secondes=None):
     valeurs = valeurs or {}
     message = f'<p class="error" role="alert">{escape(erreur)}</p>' if erreur else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Elitist Jerks Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><p><a href="/optimiseur">Ouvrir l’optimiseur de builds dagues</a></p><span class="tag">Prototype v0.4</span></header>
-<aside>Modèle expérimental : profils fictifs, rotation Combat simplifiée. Pas de BiS ni de DPS validé en jeu. Les trois spécialisations et les objets réels restent à intégrer. Les pourcentages de combat saisis sont déjà effectifs, après toucher/expertise.</aside>
+<header><div class="eyebrow">WOW FOREVER / THEORYCRAFT LOCAL</div><h1>Elitist Jerks <span>Rogue</span></h1><p>Comparer le stuff, les procs et les rencontres.</p><p><a href="/optimiseur">Ouvrir l’optimiseur de builds dagues</a></p><span class="tag">Prototype v0.5</span></header>
+<aside>Modèle expérimental : profils fictifs, Estropier et Attaque pernicieuse. Talents isolés, sans validation d’arbre. Pas de BiS ni de DPS validé en jeu. Le catalogue réel se trouve dans l’optimiseur. Les pourcentages de combat saisis sont déjà effectifs, après toucher/expertise.</aside>
 {message}<h2 class="section-title" id="resultats">Résultats</h2>{resultats_html(resultats, secondes)}
 <form action="/simulate#resultats" method="post"><div class="section-head"><h2>Configurations</h2><a href="/">Réinitialiser</a></div><div class="grid">{carte_rogue(valeurs,'a','Profil A · référence')}{carte_rogue(valeurs,'b','Profil B · comparaison')}</div>
 <h2 class="section-title">Rencontres</h2><div class="grid">{carte_boss(valeurs,'x','Boss 1 · standard')}{carte_boss(valeurs,'y','Boss 2 · personnalisable')}</div>
