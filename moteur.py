@@ -32,7 +32,8 @@ def degats_arme(rng, arme, ap, normalisee=False):
 # Forever, correctif du 7 décembre 2026 ; rang 3 (niveau 60).
 MUTILATE = {'nom': 'Mutilate', 'cout': 60, 'bonus': 88, 'mult': 1.0, 'cp': 2}
 RACES = {'neutre': 'Référence sans racial', 'orc': 'Orc — Fureur sanguinaire',
-         'troll': 'Troll — Berserker'}
+         'troll': 'Troll — Berserker', 'humain':'Humain', 'nain':'Nain', 'gnome':'Gnome',
+         'elfe':'Elfe de la nuit', 'mortvivant':'Mort-vivant', 'skyborne_a':'Skyborne Alliance', 'skyborne_h':'Skyborne Horde'}
 
 
 def configurer_builder(rogue, nom):
@@ -117,8 +118,19 @@ def simuler(rogue, boss, graine=1):
     race = rogue.get('race', 'neutre')
     if race not in RACES:
         raise ValueError('Race non prise en charge.')
+    if race in ('humain','nain'):
+        boss = dict(boss)
+        for k in ('blanc','jaune'):
+            boss[k]=dict(boss[k])
+            if race=='humain': boss[k]['crit']=min(1,boss[k].get('crit',0)+.01)
+            else: boss[k]['rate']=max(0,boss[k].get('rate',0)-.01)
+        if race=='humain': crit_poison=min(1,crit_poison+.01)
+        else: boss['toucher_poison']=min(1,boss['toucher_poison']+.01)
+        if mutilate: table_mutilate=dict(boss['jaune'],crit=min(1,boss['jaune'].get('crit',0)+.05*puncturing))
+    racial_dmg = 1.05 if (race in ('nain','troll') and boss.get('creature')=='bete') or (race.startswith('skyborne') and boss.get('creature')=='elementaire') else 1
     physique = 1 - reduction_armure(boss['armure_effective'])
     energie_max = rogue['energie_max'] + 5 * talents['vigor']
+    if race=='gnome': energie_max *= 1.05
     energie = energie_max
     cp = 0
     t = 0.0
@@ -129,7 +141,7 @@ def simuler(rogue, boss, graine=1):
     prochaine_frenzy = 0.0 if rogue.get('frenzy') else inf
     frenzy_fin = inf
     prochain_the = 0.0 if rogue.get('tea') else inf
-    prochain_racial = 0.0 if race != 'neutre' else inf
+    prochain_racial = 0.0 if race in ('orc','troll','elfe','gnome') else inf
     racial_fin = inf
     racial_haste = 1.0
     gcd = 0.0
@@ -144,6 +156,10 @@ def simuler(rogue, boss, graine=1):
     rupture_cp = 0
     mark_stock = 0.0
     storm = rogue.get('stormshroud',0)>=3
+    fel = rogue.get('felstriker',(False,False))
+    fel_fin = -inf
+    hoj_cd = grave_cd = 0.0
+    hoj = rogue.get('hoj',False)
     ouverture = rogue.get('ouverture','aucune')
     finisher_choisi = rogue.get('finisher','Eviscerate')
     prochain_shank = 0.0 if rogue.get('shank', False) else inf
@@ -153,7 +169,8 @@ def simuler(rogue, boss, graine=1):
     boot_charge = False
     snd_fin = inf
     snd_debut = None
-    haste = rogue['haste']
+    haste_base = rogue['haste'] * (1.02 if race.startswith('skyborne') else 1)
+    haste = haste_base
     swings = [a['vitesse'] / haste for a in rogue['armes']]
     # Ces paramètres restent constants pendant le combat.
     set_actif = rogue['t0'] >= 5 or rogue['t05'] >= 4
@@ -173,7 +190,7 @@ def simuler(rogue, boss, graine=1):
         stats['energie_perdue'] += montant - gagne
 
     def haste_actuelle():
-        return rogue['haste'] * racial_haste * (rogue['snd_haste'] if snd_debut is not None else 1) * (1.2 if t < bf_fin else 1)
+        return haste_base * racial_haste * (rogue['snd_haste'] if snd_debut is not None else 1) * (1.2 if t < bf_fin else 1)
 
     def changer_haste(nouvelle):
         nonlocal haste, swings
@@ -200,7 +217,7 @@ def simuler(rogue, boss, graine=1):
             ajouter_cp(1, 'ruthlessness')
 
     def facteur_poison():
-        return (1 + 0.04 * talents['vile']) * (1.3 if t < venom_fin else 1)
+        return racial_dmg * (1 + 0.04 * talents['vile']) * (1.3 if t < venom_fin else 1)
 
     def poison(main):
         nonlocal dp_stacks, dp_tick, dp_fin
@@ -215,7 +232,8 @@ def simuler(rogue, boss, graine=1):
         stats[nom + '_applications'] += 1
         if nom == 'instant':
             brut = rng.uniform(*rogue['instant_base']) + 0.01205 * ap
-            if crit_poison and rng.random() < crit_poison:
+            chance_crit = min(1,crit_poison + (0.1 if race=='elfe' and racial_fin!=inf else 0))
+            if chance_crit and rng.random() < chance_crit:
                 brut *= rogue.get('crit_poison_mult', 1.5)
                 stats['instant_crits'] += 1
             degats['Instant Poison'] += brut * boss['nature'] * facteur_poison()
@@ -227,19 +245,25 @@ def simuler(rogue, boss, graine=1):
 
     def physique_dealt(nom, montant, saignement=False):
         nonlocal mark_stock
+        if saignement and not boss.get('saignements',True): return
+        montant *= racial_dmg
         degats[nom] += montant
-        if t < mark_fin:
+        if mark_fin != inf and t < mark_fin:
             coup = (1,1.07,1.13,1.2)[talents['coup_de_grace']]
             cap = (156 + 245*mark_cp + 0.04*ap*mark_cp)*(1+boss['jaune'].get('crit',0))*coup*1.5
             mark_stock = min(cap,mark_stock+montant*0.12*mark_cp*coup*(2 if saignement else 1))
 
     def attaque(nom, main, brut, blanche, table=None, crit_facteur=2):
-        nonlocal cb_actif
+        nonlocal cb_actif, fel_fin, hoj_cd, grave_cd
         if cb_actif and nom in ('Sinister Strike','Backstab','Eviscerate','Ambush','Mutilate MH','Mutilate OH'):
             table = dict(table if table is not None else boss['jaune'],crit=1)
 
         if table is None:
             table = boss['blanc' if blanche else 'jaune']
+        if race=='elfe' and racial_fin!=inf:
+            table=dict(table,crit=min(1,table.get('crit',0)+.1))
+        if t < fel_fin:
+            table={'crit':1}
         resultat = jet_melee(rng, table)
         stats[nom + '_' + resultat] += 1
         if resultat in ('rate', 'esquive', 'parade'):
@@ -247,6 +271,7 @@ def simuler(rogue, boss, graine=1):
         facteur = crit_facteur if resultat == 'crit' else 1
         if resultat == 'glancing':
             facteur = boss['glancing_facteur']
+        if race=='gnome' and racial_fin!=inf and not blanche: brut *= 1.1
         physique_dealt(nom,brut * facteur * physique)
         if cb_actif and nom in ('Sinister Strike','Backstab','Eviscerate','Ambush','Mutilate OH'):
             cb_actif = False
@@ -259,6 +284,18 @@ def simuler(rogue, boss, graine=1):
             if rng.random() < chances_set[main]:
                 stats['set_procs'] += 1
                 gain_energie(20, 'set_energie')
+        if fel[main] and rng.random() < chance_ppm(.5,rogue['armes'][main]['vitesse']):
+            stats['felstriker_procs']+=1
+            stats['felstriker_secondes']+=max(0,min(duree,t+3)-max(t,fel_fin))
+            fel_fin=t+3
+        if race=='mortvivant' and t>=grave_cd and rng.random()<.2:
+            grave_cd=t+15
+            stats['grave_procs']+=1
+            degats['Touch of the Grave']+=.04*rogue.get('sante_max',3000)*boss.get('ombre',1)
+        if hoj and t>=hoj_cd and rng.random()<.03:
+            hoj_cd=t+2
+            stats['hoj_procs']+=1
+            attaque('Hand of Justice',0,degats_arme(rng,rogue['armes'][0],ap),True)
         return resultat
 
     while t < duree:
@@ -285,10 +322,11 @@ def simuler(rogue, boss, graine=1):
                 racial_haste = 1.0
                 changer_haste(haste_actuelle())
         if prochain_racial <= t:
-            racial_fin = t + 15
-            prochain_racial = t + (120 if race == 'orc' else 180)
+            longueur=8 if race=='gnome' else 15
+            racial_fin = t + longueur
+            prochain_racial = t + (120 if race in ('orc','gnome') else 180)
             stats['racial_uses'] += 1
-            stats['racial_secondes'] += min(15, duree - t)
+            stats['racial_secondes'] += min(longueur, duree - t)
             if race == 'troll':
                 racial_haste = 1.1
                 changer_haste(haste_actuelle())
@@ -356,6 +394,8 @@ def simuler(rogue, boss, graine=1):
             est_finisher = nom in ('Slice and Dice', 'Eviscerate','Rupture','Death Mark')
             if est_finisher and boot_charge:
                 cout = max(0, cout - 10)
+            if race=='gnome' and racial_fin!=inf and nom in ('Shank','Sinister Strike','Backstab','Hemorrhage','Mutilate','Eviscerate'):
+                cout *= .9
             if energie >= cout:
                 if est_finisher and boot_charge:
                     boot_charge = False
@@ -371,7 +411,7 @@ def simuler(rogue, boss, graine=1):
                 elif nom in ('Garrote','Rupture','Death Mark'):
                     # Jets de réussite sans dégâts directs ni proc poison.
                     table = {k:boss['jaune'].get(k,0) for k in ('rate','esquive','parade')}
-                    if jet_melee(rng,table) == 'normal':
+                    if t < fel_fin or jet_melee(rng,table) == 'normal':
                         if nom == 'Garrote':
                             garrote_rest=6+3*tc.get('bloodSplatter',0)
                             garrote_tick=t+3
@@ -416,7 +456,7 @@ def simuler(rogue, boss, graine=1):
                     # L'ancien modèle reste disponible pour comparaison de sensibilité.
                     if mode_mutilate == 'commun':
                         table_cast = {k: boss['jaune'].get(k, 0) for k in ('rate','esquive','parade')}
-                        touche = jet_melee(rng, table_cast) == 'normal'
+                        touche = t < fel_fin or jet_melee(rng, table_cast) == 'normal'
                         table_frappe = {'crit': table_mutilate['crit']}
                     else:
                         touche = True
