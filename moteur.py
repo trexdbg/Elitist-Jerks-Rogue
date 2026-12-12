@@ -29,11 +29,44 @@ def degats_arme(rng, arme, ap, normalisee=False):
     return rng.uniform(arme['min'], arme['max']) + ap * vitesse / 14
 
 
+# Forever, correctif du 7 décembre 2026 ; rang 3 (niveau 60).
+MUTILATE = {'nom': 'Mutilate', 'cout': 60, 'bonus': 88, 'mult': 1.0, 'cp': 2}
+
+
+def configurer_builder(rogue, nom):
+    """Sélection du générateur ; rangs de talents isolés, pas un arbre validé."""
+    if nom == 'Mutilate':
+        if len(rogue['armes']) != 2 or any(a['normalisation'] != 1.7 for a in rogue['armes']):
+            raise ValueError('Estropier exige une dague dans chaque main.')
+        rogue['builder'] = dict(MUTILATE)
+    elif nom == 'Sinister Strike':
+        rogue['builder'] = {'nom': nom, 'cout': 40, 'bonus': 68, 'mult': 1.0, 'cp': 1}
+    else:
+        raise ValueError('Générateur inconnu.')
+
+
+def talents_mutilate(rogue):
+    """Rangs vérifiés ; les effets sont appliqués exclusivement à Estropier."""
+    rangs = rogue.get('mutilate_talents', {})
+    maxis = {'seal_fate': 3, 'lethality': 2, 'opportunity': 5, 'puncturing': 3}
+    for k, v in rangs.items():
+        if k not in maxis or type(v) is not int or not 0 <= v <= maxis[k]:
+            raise ValueError('Rang de talent Estropier invalide : ' + k)
+    return tuple(rangs.get(k, 0) for k in maxis)
+
+
 def simuler(rogue, boss, graine=1):
     rng = random.Random(graine)
     duree = boss['duree']
     assert duree > 0 and rogue['tick'] > 0 and rogue['haste'] > 0
     assert all(a['vitesse'] > 0 for a in rogue['armes'])
+    mutilate = rogue['builder']['nom'] == 'Mutilate'
+    if mutilate:
+        if len(rogue['armes']) != 2 or any(a['normalisation'] != 1.7 for a in rogue['armes']):
+            raise ValueError('Estropier exige une dague dans chaque main.')
+        seal_fate, lethality, opportunity, puncturing = talents_mutilate(rogue)
+        table_mutilate = dict(boss['jaune'])
+        table_mutilate['crit'] = min(1, table_mutilate.get('crit', 0) + 0.05 * puncturing)
     ap = rogue['ap'] + (30 if rogue['t0'] >= 3 else 0)
     physique = 1 - reduction_armure(boss['armure_effective'])
     energie = rogue['energie_max']
@@ -91,13 +124,14 @@ def simuler(rogue, boss, graine=1):
             dp_stacks = min(5, dp_stacks + 1)
             dp_fin = t + 12
 
-    def attaque(nom, main, brut, blanche):
-        table = boss['blanc' if blanche else 'jaune']
+    def attaque(nom, main, brut, blanche, table=None, crit_facteur=2):
+        if table is None:
+            table = boss['blanc' if blanche else 'jaune']
         resultat = jet_melee(rng, table)
         stats[nom + '_' + resultat] += 1
         if resultat in ('rate', 'esquive', 'parade'):
             return False
-        facteur = 2 if resultat == 'crit' else 1
+        facteur = crit_facteur if resultat == 'crit' else 1
         if resultat == 'glancing':
             facteur = boss['glancing_facteur']
         degats[nom] += brut * facteur * physique
@@ -107,9 +141,10 @@ def simuler(rogue, boss, graine=1):
             if rng.random() < chances_set[main]:
                 stats['set_procs'] += 1
                 gain_energie(20, 'set_energie')
-        return True
+        return resultat
 
     while t < duree:
+        # Uptime du poison persistant ; Instant Poison seul ne laisse pas de debuff.
         if frenzy_fin <= t:
             ap -= 80
             frenzy_fin = inf
@@ -158,6 +193,34 @@ def simuler(rogue, boss, graine=1):
                     snd_debut, snd_fin = t, t + (6 + 3 * cp) * rogue['snd_duree_facteur']
                     changer_haste(rogue['haste'] * rogue['snd_haste'])
                     cp = 0
+                elif nom == 'Mutilate':
+                    # Snapshot avant les deux frappes : un poison appliqué pendant
+                    # le cast ne bonifie pas rétroactivement ce même Estropier.
+                    empoisonne = dp_stacks > 0
+                    facteur = (1.5 if empoisonne else 1) * (1 + 0.04 * opportunity)
+                    if empoisonne:
+                        stats['Mutilate_poisoned_casts'] += 1
+                    resultats = []
+                    for main, arme in enumerate(rogue['armes']):
+                        brut = (degats_arme(rng, arme, ap, True) + builder['bonus']) * builder['mult'] * facteur
+                        if main == 1:
+                            brut *= rogue['offhand']
+                        resultats.append(attaque('Mutilate MH' if main == 0 else 'Mutilate OH',
+                                                 main, brut, False, table_mutilate, 2 + 0.1 * lethality))
+                    # Hypothèse à vérifier sur logs : 2 CP si une main touche,
+                    # remboursement seulement lorsque les deux frappes échouent.
+                    if any(resultats):
+                        bonus_cp = 0
+                        if 'crit' in resultats and seal_fate and (seal_fate == 3 or rng.random() < seal_fate/3):
+                            bonus_cp = 1
+                            stats['seal_fate_procs'] += 1
+                        nouveaux = builder['cp'] + bonus_cp
+                        stats['Mutilate_cp_generes'] += nouveaux
+                        stats['Mutilate_cp_perdus'] += max(0, cp + nouveaux - 5)
+                        cp = min(5, cp + nouveaux)
+                    else:
+                        gain_energie(cout * rogue['refund'], 'refund')
+                        stats['Mutilate_double_echec'] += 1
                 else:
                     if nom == 'Eviscerate':
                         brut = rng.uniform(*rogue['evis_base']) + cp * (rogue['evis_par_cp'] + 0.032277 * ap)
@@ -178,6 +241,8 @@ def simuler(rogue, boss, graine=1):
                 gcd if gcd > t else inf)
     if snd_debut is not None:
         stats['snd_secondes'] += duree - snd_debut
+    if mutilate:
+        stats['cp_finaux'] = cp
     stats['energie_finale'] = energie
     return {'dps': sum(degats.values()) / duree, 'degats': dict(degats), 'stats': dict(stats)}
 
