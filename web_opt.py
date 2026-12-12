@@ -11,6 +11,7 @@ from equipement import (EMPLACEMENTS, objets, autorise, avertissements_objet,
 from optimiseur import generer, optimiser
 from moteur import RACES, TALENTS_ENERGIE
 from profils import ROGUE, BOSS
+from talents import arbres, valider, html_arbres
 
 DEFAUTS = {
     'tete': [16707, 226829], 'cou': [11933], 'epaules': [16708, 226826],
@@ -20,7 +21,7 @@ DEFAUTS = {
     'mh': [12783, 13368, 12590], 'oh': [13368, 18392, 12590],
     'distance': [12651],
 }
-BUILDERS = [('Sinister Strike', 'Attaque pernicieuse'), ('Mutilate', 'Estropier (Assassinat)')]
+BUILDERS = [('Sinister Strike', 'Attaque pernicieuse'), ('Mutilate', 'Estropier (Assassinat)'), ('Backstab','Attaque sournoise'), ('Hemorrhage','Hémorragie')]
 TALENTS_MUTILATE = [('seal_fate','Destin scellé',3), ('lethality','Mortalité',2),
                    ('opportunity','Opportunité',5), ('puncturing','Blessures perforantes',3)]
 SLOTS = {'tete':'Tête','cou':'Cou','epaules':'Épaules','cape':'Dos','torse':'Torse',
@@ -75,11 +76,22 @@ def calcul(v):
     r, b = deepcopy(ROGUE), deepcopy(BOSS)
     r['mutilate_talents'] = {k: entier(v,k,0,0,maxi) for k,_,maxi in TALENTS_MUTILATE}
     r['talents_energie'] = {k: entier(v,k,0,0,maxi) for k,_,maxi in TALENTS_ENERGIE}
+    if v.get('talent_mode',['libre'])[-1]=='arbre':
+        r['arbre']={x['key']:entier(v,'tree_'+x['key'],0,0,x['max']) for a in arbres() for x in a['talents']}
+        valider(r['arbre'])
+    r['finisher']=v.get('finisher',['Eviscerate'])[-1]
+    r['ouverture']=v.get('ouverture',['aucune'])[-1]
+    if r['finisher'] not in ('Eviscerate','Rupture','Death Mark') or r['ouverture'] not in ('aucune','Garrote'):
+        raise ValueError('Compétence non prise en charge.')
+    r['talents_combat']={k:entier(v,k,0,0,m) for k,m in [('bladeFlurry',1),('adrenalineRush',1),('coldBlood',1),('bloodSplatter',1),('efficientStrikes',2),('flawlessExecution',1),('hackAndSlash',5)]}
     r['shank'] = bool(entier(v,'shank',1,0,1))
     r['crit_poison'] = nombre(v,'crit_poison',0,0,100)/100
     r['mutilate_mode'] = v.get('mutilate_mode',['commun'])[-1]
     if r['mutilate_mode'] not in ('commun','independant'):
         raise ValueError('Modèle de toucher Estropier invalide.')
+    b['creature']=v.get('creature',['autre'])[-1]
+    b['saignements']=bool(entier(v,'saignements',1,0,1))
+    r['sante_max']=nombre(v,'sante_max',3000,1,20000)
     b['poison_externe'] = bool(entier(v,'poison_externe',0,0,1))
     # Base nue : le joueur saisit AP et crit HORS force/agilité ajoutées ici.
     r.update(ap=nombre(v,'base_ap',180,0,5000), haste=1, t0=0, t05=0)
@@ -154,6 +166,9 @@ def resultats_html(r):
         stats=a['stats']
         h+=f'<p>Surin : {stats.get("Shank_casts",0):.2f} casts · énergie utile {stats.get("shank_utile",0):.2f} · Toxine {stats.get("venom_secondes",0):.2f} s · Boot Knife {stats.get("boot_procs",0):.2f} procs · Frappes implacables {stats.get("relentless_utile",0):.2f} énergie utile · critiques IP {stats.get("instant_crits",0):.2f}.</p>'
         h+='<p>Talents énergie/poison : '+escape(', '.join(f'{n} {x["rogue"].get("talents_energie",{}).get(k,0)}/{maxi}' for k,n,maxi in TALENTS_ENERGIE))+'</p>'
+        h+=f'<p>Stormshroud : {stats.get("stormshroud_procs",0):.2f} procs · Felstriker : {stats.get("felstriker_procs",0):.2f} · Hand of Justice : {stats.get("hoj_procs",0):.2f} · Marque : {stats.get("mark_paiements",0):.2f} paiements.</p>'
+        if 'arbre' in x['rogue']:
+            h+='<p>Arbre : '+escape(', '.join(f'{k} {v}' for k,v in x['rogue']['arbre'].items() if v))+'</p>'
         actifs=x['buffs']
         conso=[consommable(actifs[k])['name'] for k in ('elixir','food') if actifs.get(k)]
         if actifs.get('frenzy'):
@@ -196,6 +211,11 @@ def page(v=None,r=None,erreur=''):
     conso+=menu(v,'tea','Thistle Tea',[(0,'Non'),(1,'Oui : +100 énergie')],[0],True)
     param=menu(v,'phase','Phase maximum',[(1,'Phase 1'),(2,'Phase 1 + 2')],[1])
     param+=menu(v,'race','Race (racial actif uniquement)',list(RACES.items()),['neutre'],True)
+    param+=menu(v,'finisher','Finisher principal',[('Eviscerate','Éviscération'),('Rupture','Rupture'),('Death Mark','Marque de mort')],['Eviscerate'])
+    param+=menu(v,'ouverture','Ouverture',[('aucune','Aucune'),('Garrote','Garrot')],['aucune'])
+    param+=menu(v,'creature','Type de cible',[('autre','Autre'),('bete','Bête'),('elementaire','Élémentaire')],['autre'])
+    param+=menu(v,'saignements','Saignements autorisés',[(0,'Non'),(1,'Oui')],[1])
+    param+=champ(v,'sante_max','Santé max (racial Mort-vivant)',3000,1,20000)
     param+=menu(v,'shank','Surin automatique à énergie basse',[(0,'Non'),(1,'Oui')],[1])
     param+=menu(v,'mutilate_mode','Toucher Estropier (hypothèse)',[('commun','Jet commun (WoWSims)'),('independant','Deux jets (v0.5)')],['commun'])
     param+=menu(v,'poison_externe','Poison persistant externe sur la cible',[(0,'Non'),(1,'Oui, permanent')],[0])
@@ -211,17 +231,20 @@ def page(v=None,r=None,erreur=''):
         ('coeurs','Processus CPU',min(4,os.cpu_count() or 1),1,4),('graine','Graine',0,0,2147483647)))
     talent_html=''.join(menu(v,k,n,[(i,f'{i}/{maxi}') for i in range(maxi+1)],[0]) for k,n,maxi in TALENTS_MUTILATE)
     talent_energie_html=''.join(menu(v,k,n,[(i,f'{i}/{maxi}') for i in range(maxi+1)],[0]) for k,n,maxi in TALENTS_ENERGIE)
+    combat_html=''.join(menu(v,k,k,[(i,f'{i}/{m}') for i in range(m+1)],[0]) for k,m in [('bladeFlurry',1),('adrenalineRush',1),('coldBlood',1),('bloodSplatter',1),('efficientStrikes',2),('flawlessExecution',1),('hackAndSlash',5)])
+    tree_mode=menu(v,'talent_mode','Mode talents',[('arbre','Arbre légal (51 points max)'),('libre','Laboratoire : rangs isolés')],['libre'])
+    tree_html=html_arbres(v)
     err=f'<p class="error">{escape(erreur)}</p>' if erreur else ''
     checked='checked' if 'strict' in v else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Optimiseur Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
 <header><div class="eyebrow">WOW FOREVER / RECHERCHE DE BUILDS</div><h1>Optimiseur <span>dagues</span></h1><a href="/">Comparaison manuelle</a></header>
-<aside>Prototype v0.6 : Estropier et Attaque pernicieuse, Éviscération et Débiter. Classement partiel. Tables de boss et stats nues hypothétiques. Seuls les raciaux actifs Orc/Troll sont simulés ; stats nues à saisir. Les procs d'objets, arbres complets, autres buffs temporaires ne sont pas encore calculés. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
+<aside>Prototype v0.7 : Quatre générateurs, saignements et Marque de mort. Classement partiel. Tables de boss et stats nues hypothétiques. Raciaux DPS partiels ; stats nues à saisir. Certains procs d'objets et talents restent incomplets. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
 {err}{resultats_html(r)}<form action="/optimiseur" method="post"><input type="hidden" name="soumis" value="1"><h2 class="section-title">Équipement candidat</h2><section class="panel gear-grid">{gear}</section>
 <h2 class="section-title">Personnage et rencontre</h2><section class="panel fields">{base}</section>
 <h2 class="section-title">Buffs et consommables</h2><section class="panel"><p>Sommes de buffs permanents après vérification des cumuls. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
-<h2 class="section-title">Assassinat · talents Estropier</h2><section class="panel"><p class="muted">Rangs isolés appliqués à Estropier uniquement. Aucun contrôle des prérequis, du budget de 51 points ou des effets sur les autres techniques : ce n’est pas encore un arbre légal.</p><div class="fields">{talent_html}</div></section>
-<h2 class="section-title">Talents énergie, poisons et dégâts</h2><section class="panel"><p class="muted">Rangs isolés, sans validation de l’arbre. Critique des poisons instantanés seulement ; les valeurs magiques effectives restent à saisir.</p><div class="fields">{talent_energie_html}</div></section><h2 class="section-title">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><button type="submit">Rechercher les meilleurs builds</button></section>
-<p class="muted">Calcul local potentiellement long. Progression affichée dans la console Python. Ne pas fermer la console. L'échantillonnage et les éliminations sont heuristiques.</p></form></main><script>{GEAR_SCRIPT}</script></body></html>'''
+<h2 class="section-title">Arbres de talents (niveau 60)</h2><section class="panel">{tree_mode}{tree_html}<p class="muted">Mode arbre : rangs isolés et multiplicateur OH ci-dessous ignorés. Les talents non simulés sont signalés.</p></section><h2 class="section-title">Laboratoire · talents Estropier</h2><section class="panel"><p class="muted">Rangs isolés appliqués à Estropier uniquement. Aucun contrôle des prérequis, du budget de 51 points ou des effets sur les autres techniques : ce n’est pas encore un arbre légal.</p><div class="fields">{talent_html}</div></section>
+<h2 class="section-title">Talents énergie, poisons et dégâts</h2><section class="panel"><p class="muted">Rangs isolés, sans validation de l’arbre. Critique des poisons instantanés seulement ; les valeurs magiques effectives restent à saisir.</p><div class="fields">{talent_energie_html}{combat_html}</div></section><h2 class="section-title">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><button type="submit">Rechercher les meilleurs builds</button></section>
+<p class="muted">Calcul local potentiellement long. Progression affichée dans la console Python. Ne pas fermer la console. L'échantillonnage et les éliminations sont heuristiques.</p></form></main><script>{GEAR_SCRIPT}{TREE_SCRIPT}</script></body></html>'''
 
 # Filtre local : ne pas masquer une option déjà sélectionnée (soumise au serveur).
 GEAR_SCRIPT = """
@@ -242,4 +265,9 @@ document.querySelectorAll('.gear-slot').forEach(slot => {
   select.addEventListener('change', refresh);
   refresh();
 });
+"""
+
+TREE_SCRIPT = """
+function countTalents(){const s={}; document.querySelectorAll('[data-tree]').forEach(x=>s[x.dataset.tree]=(s[x.dataset.tree]||0)+Number(x.value));const total=Object.values(s).reduce((a,b)=>a+b,0);document.getElementById('talent-total').textContent=Object.entries(s).map(([k,v])=>k+' : '+v).join(' · ')+' · '+total+'/51 points';}
+document.querySelectorAll('[data-tree]').forEach(x=>x.addEventListener('change',countTalents));countTalents();
 """
