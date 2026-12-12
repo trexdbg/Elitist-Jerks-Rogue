@@ -43,6 +43,12 @@ def configurer_builder(rogue, nom):
         rogue['builder'] = dict(MUTILATE)
     elif nom == 'Sinister Strike':
         rogue['builder'] = {'nom': nom, 'cout': 40, 'bonus': 68, 'mult': 1.0, 'cp': 1}
+    elif nom == 'Backstab':
+        if rogue['armes'][0]['normalisation'] != 1.7:
+            raise ValueError('Attaque sournoise exige une dague en main droite.')
+        rogue['builder'] = {'nom':nom,'cout':60,'bonus':100,'mult':1.5,'cp':1}
+    elif nom == 'Hemorrhage':
+        rogue['builder'] = {'nom':nom,'cout':35,'bonus':0,'mult':2.1 if rogue['armes'][0]['normalisation']==1.7 else 1.45,'cp':1}
     else:
         raise ValueError('Générateur inconnu.')
 
@@ -81,6 +87,13 @@ def simuler(rogue, boss, graine=1):
     assert duree > 0 and rogue['tick'] > 0 and rogue['haste'] > 0
     assert all(a['vitesse'] > 0 for a in rogue['armes'])
     talents = rangs_energie(rogue)
+    tc = rogue.get('talents_combat', {})
+    if rogue['builder']['nom'] == 'Backstab' and boss.get('devant', False):
+        raise ValueError('Attaque sournoise nécessite le dos de la cible.')
+    if tc.get('hackAndSlash'):
+        boss = dict(boss)
+        for k in ('blanc','jaune'):
+            boss[k]=dict(boss[k],crit=min(1,boss[k].get('crit',0)+tc['hackAndSlash']/100))
     # Copier les tables pour ne pas modifier le profil entre itérations.
     if talents['malice']:
         boss = dict(boss)
@@ -120,6 +133,19 @@ def simuler(rogue, boss, graine=1):
     racial_fin = inf
     racial_haste = 1.0
     gcd = 0.0
+    ar_fin = bf_fin = -inf
+    ar_cd = 0.0 if tc.get('adrenalineRush') else inf
+    bf_cd = 0.0 if tc.get('bladeFlurry') else inf
+    cb_cd = 0.0 if tc.get('coldBlood') else inf
+    cb_actif = False
+    hemo_fin = -inf
+    rupture_tick = garrote_tick = mark_fin = inf
+    rupture_rest = garrote_rest = mark_cp = 0
+    rupture_cp = 0
+    mark_stock = 0.0
+    storm = rogue.get('stormshroud',0)>=3
+    ouverture = rogue.get('ouverture','aucune')
+    finisher_choisi = rogue.get('finisher','Eviscerate')
     prochain_shank = 0.0 if rogue.get('shank', False) else inf
     shank_gain = 25 + 3 * talents['flash']
     shank_cd = 10 - 0.4 * talents['flash']
@@ -145,6 +171,9 @@ def simuler(rogue, boss, graine=1):
         stats[source + '_brut'] += montant
         stats[source + '_utile'] += gagne
         stats['energie_perdue'] += montant - gagne
+
+    def haste_actuelle():
+        return rogue['haste'] * racial_haste * (rogue['snd_haste'] if snd_debut is not None else 1) * (1.2 if t < bf_fin else 1)
 
     def changer_haste(nouvelle):
         nonlocal haste, swings
@@ -196,7 +225,19 @@ def simuler(rogue, boss, graine=1):
             dp_stacks = min(5, dp_stacks + 1)
             dp_fin = t + 12
 
+    def physique_dealt(nom, montant, saignement=False):
+        nonlocal mark_stock
+        degats[nom] += montant
+        if t < mark_fin:
+            coup = (1,1.07,1.13,1.2)[talents['coup_de_grace']]
+            cap = (156 + 245*mark_cp + 0.04*ap*mark_cp)*(1+boss['jaune'].get('crit',0))*coup*1.5
+            mark_stock = min(cap,mark_stock+montant*0.12*mark_cp*coup*(2 if saignement else 1))
+
     def attaque(nom, main, brut, blanche, table=None, crit_facteur=2):
+        nonlocal cb_actif
+        if cb_actif and nom in ('Sinister Strike','Backstab','Eviscerate','Ambush','Mutilate MH','Mutilate OH'):
+            table = dict(table if table is not None else boss['jaune'],crit=1)
+
         if table is None:
             table = boss['blanc' if blanche else 'jaune']
         resultat = jet_melee(rng, table)
@@ -206,8 +247,13 @@ def simuler(rogue, boss, graine=1):
         facteur = crit_facteur if resultat == 'crit' else 1
         if resultat == 'glancing':
             facteur = boss['glancing_facteur']
-        degats[nom] += brut * facteur * physique
+        physique_dealt(nom,brut * facteur * physique)
+        if cb_actif and nom in ('Sinister Strike','Backstab','Eviscerate','Ambush','Mutilate OH'):
+            cb_actif = False
         poison(main)
+        if storm and rng.random() < 0.03:
+            stats['stormshroud_procs'] += 1
+            gain_energie(18,'stormshroud')
         # T0 et T0.5 utilisent le même effet : pas de double comptage ici.
         if blanche and set_actif:
             if rng.random() < chances_set[main]:
@@ -216,6 +262,15 @@ def simuler(rogue, boss, graine=1):
         return resultat
 
     while t < duree:
+        if bf_fin == t:
+            changer_haste(haste_actuelle())
+        if ar_cd <= t and energie <= energie_max - 20:
+            ar_fin, ar_cd = t+15,t+300
+            stats['Adrenaline Rush_casts'] += 1
+            stats['adrenaline_secondes'] += min(15,duree-t)
+        if cb_cd <= t:
+            cb_actif, cb_cd = True,t+180
+            stats['Cold Blood_casts'] += 1
         if frenzy_fin <= t:
             frenzy_fin = inf
         if prochaine_frenzy <= t:
@@ -228,7 +283,7 @@ def simuler(rogue, boss, graine=1):
             racial_fin = inf
             if race == 'troll':
                 racial_haste = 1.0
-                changer_haste(rogue['haste'] * (rogue['snd_haste'] if snd_debut is not None else 1))
+                changer_haste(haste_actuelle())
         if prochain_racial <= t:
             racial_fin = t + 15
             prochain_racial = t + (120 if race == 'orc' else 180)
@@ -236,12 +291,27 @@ def simuler(rogue, boss, graine=1):
             stats['racial_secondes'] += min(15, duree - t)
             if race == 'troll':
                 racial_haste = 1.1
-                changer_haste(rogue['haste'] * racial_haste * (rogue['snd_haste'] if snd_debut is not None else 1))
+                changer_haste(haste_actuelle())
         # AP recalculée pour éviter les erreurs de cumul entre potion et racial.
         ap = (ap_base + (80 if frenzy_fin != inf else 0)) * (1.1 if race == 'orc' and racial_fin != inf else 1)
         if prochain_tick <= t:
-            gain_energie(10 * tick, 'regen')
+            gain_energie(10 * tick * (2 if t < ar_fin else 1), 'regen')
             prochain_tick += tick
+        if mark_fin <= t:
+            degats['Death Mark'] += mark_stock
+            stats['mark_paiements'] += 1
+            mark_fin, mark_stock = inf,0
+        if rupture_tick <= t:
+            brut = (0,158.9/4,222.3/5,295.1/6,377.4/7,469.2/8)[rupture_cp]*1.175 + (0,.01175,.0235,.03525,.03525,.03525)[rupture_cp]*ap
+            physique_dealt('Rupture',brut*(1.4 if t<hemo_fin else 1),True)
+            rupture_rest -= 1
+            rupture_tick = t+2 if rupture_rest else inf
+            stats['rupture_ticks'] += 1
+        if garrote_tick <= t:
+            physique_dealt('Garrote',(109+0.0344835*ap)*(1+0.04*opportunity)*(1.4 if t<hemo_fin else 1),True)
+            garrote_rest -= 1
+            garrote_tick = t+3 if garrote_rest else inf
+            stats['garrote_ticks'] += 1
         if dp_tick <= t:
             brut = (rogue['deadly_base_tick'] + 0.0089 * 4 / 3 * ap) * dp_stacks
             # Critiques périodiques non activés sans confirmation du client/logs.
@@ -253,7 +323,7 @@ def simuler(rogue, boss, graine=1):
         if snd_fin <= t:
             stats['snd_secondes'] += t - snd_debut
             snd_debut, snd_fin = None, inf
-            changer_haste(rogue['haste'] * racial_haste)
+            changer_haste(haste_actuelle())
         for main, arme in enumerate(rogue['armes']):
             if swings[main] <= t:
                 brut = degats_arme(rng, arme, ap)
@@ -266,15 +336,24 @@ def simuler(rogue, boss, graine=1):
         # Pas encore un optimiseur de rotation.
         if gcd <= t:
             builder = rogue['builder']
-            if prochain_shank <= t and 5 <= energie <= energie_max - shank_gain + 5:
+            if t == 0 and ouverture == 'Garrote':
+                nom,cout='Garrote',50
+            elif bf_cd <= t and energie >=25:
+                nom,cout='Blade Flurry',25
+            elif prochain_shank <= t and 5 <= energie <= energie_max - shank_gain + 5:
                 nom, cout = 'Shank', 5
             elif rogue['snd'] and cp >= rogue['snd_cp'] and snd_debut is None:
                 nom, cout = 'Slice and Dice', 25
             elif cp == 5:
-                nom, cout = 'Eviscerate', rogue['evis_cout']
+                nom = finisher_choisi
+                if nom == 'Rupture' and rupture_rest or nom == 'Death Mark' and mark_fin != inf:
+                    nom = 'Eviscerate'
+                cout = max(0,rogue['evis_cout']-15*tc.get('flawlessExecution',0)) if nom == 'Eviscerate' else 25
             else:
                 nom, cout = builder['nom'], builder['cout']
-            est_finisher = nom in ('Slice and Dice', 'Eviscerate')
+            if nom in ('Sinister Strike','Hemorrhage'):
+                cout -= (0,3,5)[tc.get('efficientStrikes',0)]
+            est_finisher = nom in ('Slice and Dice', 'Eviscerate','Rupture','Death Mark')
             if est_finisher and boot_charge:
                 cout = max(0, cout - 10)
             if energie >= cout:
@@ -285,7 +364,29 @@ def simuler(rogue, boss, graine=1):
                 stats['energie_depensee'] += cout
                 stats[nom + '_casts'] += 1
                 gcd = t + 1
-                if nom == 'Shank':
+                if nom == 'Blade Flurry':
+                    bf_fin,bf_cd=t+15,t+120
+                    stats['blade_flurry_secondes'] += min(15,duree-t)
+                    changer_haste(haste_actuelle())
+                elif nom in ('Garrote','Rupture','Death Mark'):
+                    # Jets de réussite sans dégâts directs ni proc poison.
+                    table = {k:boss['jaune'].get(k,0) for k in ('rate','esquive','parade')}
+                    if jet_melee(rng,table) == 'normal':
+                        if nom == 'Garrote':
+                            garrote_rest=6+3*tc.get('bloodSplatter',0)
+                            garrote_tick=t+3
+                            ajouter_cp(1,'Garrote')
+                        elif nom == 'Rupture':
+                            rupture_cp=cp
+                            rupture_rest=3+cp+3*tc.get('bloodSplatter',0)
+                            rupture_tick=t+2
+                            finisher()
+                        else:
+                            mark_cp,mark_stock,mark_fin=cp,0,t+6
+                            finisher()
+                    else:
+                        gain_energie(cout*rogue['refund'],'refund')
+                elif nom == 'Shank':
                     prochain_shank = t + shank_cd
                     if talents['venom']:
                         # EV-0222 : l'aura précède le proc poison de la frappe.
@@ -301,7 +402,7 @@ def simuler(rogue, boss, graine=1):
                         stats['boot_procs'] += 1
                 elif nom == 'Slice and Dice':
                     snd_debut, snd_fin = t, t + (6 + 3 * cp) * rogue['snd_duree_facteur']
-                    changer_haste(rogue['haste'] * rogue['snd_haste'] * racial_haste)
+                    changer_haste(haste_actuelle())
                     finisher()
                 elif nom == 'Mutilate':
                     # Snapshot avant les deux frappes : un poison appliqué pendant
@@ -347,12 +448,20 @@ def simuler(rogue, boss, graine=1):
                         brut *= 1 + 0.1 * talents['aggression']
                     if nom == 'Eviscerate':
                         brut *= (1, 1.07, 1.13, 1.20)[talents['coup_de_grace']]
-                    resultat = attaque(nom, 0, brut, False, crit_facteur=2 + (0.1 * lethality if nom == 'Sinister Strike' else 0))
+                    table = None
+                    if nom == 'Backstab':
+                        brut *= 1 + .04*opportunity
+                        table = dict(boss['jaune'],crit=min(1,boss['jaune'].get('crit',0)+.10*puncturing))
+                    resultat = attaque(nom, 0, brut, False, table, crit_facteur=2 + (0.1 * lethality if nom in ('Sinister Strike','Backstab','Hemorrhage') else 0))
                     if resultat:
                         if nom == 'Eviscerate':
                             finisher()
                         else:
                             ajouter_cp(builder['cp'], nom)
+                            if nom == 'Hemorrhage':
+                                hemo_fin=t+15
+                            if nom == 'Backstab' and puncturing and rng.random()<.15*puncturing:
+                                ajouter_cp(1,'puncturing')
                             if resultat == 'crit' and seal_fate and (seal_fate == 3 or rng.random() < seal_fate/3):
                                 stats['seal_fate_procs'] += 1
                                 ajouter_cp(1, 'seal_fate')
@@ -368,6 +477,8 @@ def simuler(rogue, boss, graine=1):
                 prochaine_frenzy, frenzy_fin, prochain_racial, racial_fin,
                 prochain_the if prochain_the > t else inf,
                 prochain_shank if prochain_shank > t else inf,
+                rupture_tick,garrote_tick,mark_fin,
+                *(x for x in (ar_cd,bf_cd,cb_cd,ar_fin,bf_fin) if x>t),
                 gcd if gcd > t else inf)
     if snd_debut is not None:
         stats['snd_secondes'] += duree - snd_debut
