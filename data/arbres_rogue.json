@@ -1,0 +1,481 @@
+[
+  {
+    "name": "Assassination",
+    "talents": [
+      {
+        "key": "improvedGouge",
+        "name": "Improved Gouge",
+        "id": 13741,
+        "max": 3,
+        "row": 0,
+        "col": 0
+      },
+      {
+        "key": "remorselessAttacks",
+        "name": "Remorseless Attacks",
+        "id": 14144,
+        "max": 2,
+        "row": 0,
+        "col": 1
+      },
+      {
+        "key": "malice",
+        "name": "Malice",
+        "id": 14138,
+        "max": 5,
+        "row": 0,
+        "col": 2
+      },
+      {
+        "key": "ruthlessness",
+        "name": "Ruthlessness",
+        "id": 14156,
+        "max": 3,
+        "row": 1,
+        "col": 0
+      },
+      {
+        "key": "improvedExposeArmor",
+        "name": "Improved Expose Armor",
+        "id": 14168,
+        "max": 2,
+        "row": 1,
+        "col": 1
+      },
+      {
+        "key": "improvedSliceAndDice",
+        "name": "Improved Slice and Dice",
+        "id": 14165,
+        "max": 3,
+        "row": 1,
+        "col": 3
+      },
+      {
+        "key": "vigor",
+        "name": "Vigor",
+        "id": 14983,
+        "max": 2,
+        "row": 2,
+        "col": 0
+      },
+      {
+        "key": "bloodSplatter",
+        "name": "Blood Splatter",
+        "id": 1329256,
+        "max": 1,
+        "row": 2,
+        "col": 1
+      },
+      {
+        "key": "lethality",
+        "name": "Lethality",
+        "id": 14128,
+        "max": 2,
+        "row": 2,
+        "col": 2,
+        "prereq": [
+          0,
+          2
+        ]
+      },
+      {
+        "key": "vilePoisons",
+        "name": "Vile Poisons",
+        "id": 16513,
+        "max": 5,
+        "row": 3,
+        "col": 0
+      },
+      {
+        "key": "coldBlood",
+        "name": "Cold Blood",
+        "id": 14177,
+        "max": 1,
+        "row": 3,
+        "col": 1
+      },
+      {
+        "key": "improvedPoisons",
+        "name": "Improved Poisons",
+        "id": 14113,
+        "max": 5,
+        "row": 3,
+        "col": 2
+      },
+      {
+        "key": "relentlessStrikes",
+        "name": "Relentless Strikes",
+        "id": 14179,
+        "max": 5,
+        "row": 4,
+        "col": 0
+      },
+      {
+        "key": "venom",
+        "name": "Venom",
+        "id": 1329328,
+        "max": 1,
+        "row": 4,
+        "col": 1
+      },
+      {
+        "key": "improvedKidneyShot",
+        "name": "Improved Kidney Shot",
+        "id": 14174,
+        "max": 2,
+        "row": 4,
+        "col": 2
+      },
+      {
+        "key": "sealFate",
+        "name": "Seal Fate",
+        "id": 14186,
+        "max": 3,
+        "row": 5,
+        "col": 2
+      },
+      {
+        "key": "mutilate",
+        "name": "Mutilate",
+        "id": 399956,
+        "max": 1,
+        "row": 6,
+        "col": 1,
+        "prereq": [
+          4,
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Combat",
+    "talents": [
+      {
+        "key": "coupDeGrace",
+        "name": "Coup de Grace",
+        "id": 14162,
+        "max": 3,
+        "row": 0,
+        "col": 0
+      },
+      {
+        "key": "efficientStrikes",
+        "name": "Efficient Strikes",
+        "id": 13732,
+        "max": 2,
+        "row": 0,
+        "col": 1
+      },
+      {
+        "key": "lightningReflexes",
+        "name": "Lightning Reflexes",
+        "id": 13712,
+        "max": 5,
+        "row": 0,
+        "col": 2
+      },
+      {
+        "key": "puncturingWounds",
+        "name": "Puncturing Wounds",
+        "id": 1224716,
+        "max": 3,
+        "row": 1,
+        "col": 0
+      },
+      {
+        "key": "deflection",
+        "name": "Deflection",
+        "id": 13713,
+        "max": 3,
+        "row": 1,
+        "col": 1
+      },
+      {
+        "key": "precision",
+        "name": "Precision",
+        "id": 13705,
+        "max": 3,
+        "row": 1,
+        "col": 2
+      },
+      {
+        "key": "improvedSprint",
+        "name": "Improved Sprint",
+        "id": 13743,
+        "max": 2,
+        "row": 1,
+        "col": 3
+      },
+      {
+        "key": "endurance",
+        "name": "Endurance",
+        "id": 13742,
+        "max": 2,
+        "row": 2,
+        "col": 0
+      },
+      {
+        "key": "riposte",
+        "name": "Riposte",
+        "id": 14251,
+        "max": 1,
+        "row": 2,
+        "col": 1,
+        "prereq": [
+          1,
+          1
+        ]
+      },
+      {
+        "key": "composure",
+        "name": "Composure",
+        "id": 1329265,
+        "max": 2,
+        "row": 2,
+        "col": 3
+      },
+      {
+        "key": "improvedKick",
+        "name": "Improved Kick",
+        "id": 13754,
+        "max": 2,
+        "row": 3,
+        "col": 0
+      },
+      {
+        "key": "flawlessExecution",
+        "name": "Flawless Execution",
+        "id": 1310711,
+        "max": 1,
+        "row": 3,
+        "col": 1
+      },
+      {
+        "key": "weaponExpertise",
+        "name": "Weapon Expertise",
+        "id": 30919,
+        "max": 2,
+        "row": 3,
+        "col": 2,
+        "prereq": [
+          1,
+          2
+        ]
+      },
+      {
+        "key": "aggression",
+        "name": "Aggression",
+        "id": 18427,
+        "max": 3,
+        "row": 3,
+        "col": 3
+      },
+      {
+        "key": "dualWieldSpecialization",
+        "name": "Dual Wield Specialization",
+        "id": 13715,
+        "max": 2,
+        "row": 4,
+        "col": 0
+      },
+      {
+        "key": "bladeFlurry",
+        "name": "Blade Flurry",
+        "id": 13877,
+        "max": 1,
+        "row": 4,
+        "col": 1
+      },
+      {
+        "key": "hackAndSlash",
+        "name": "Hack and Slash",
+        "id": 13960,
+        "max": 5,
+        "row": 4,
+        "col": 2
+      },
+      {
+        "key": "flashOfSteel",
+        "name": "Flash of Steel",
+        "id": 1329284,
+        "max": 5,
+        "row": 5,
+        "col": 2
+      },
+      {
+        "key": "adrenalineRush",
+        "name": "Adrenaline Rush",
+        "id": 13750,
+        "max": 1,
+        "row": 6,
+        "col": 1,
+        "prereq": [
+          4,
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Subtlety",
+    "talents": [
+      {
+        "key": "setup",
+        "name": "Setup",
+        "id": 13983,
+        "max": 3,
+        "row": 0,
+        "col": 0
+      },
+      {
+        "key": "masterOfDeception",
+        "name": "Master of Deception",
+        "id": 13958,
+        "max": 3,
+        "row": 0,
+        "col": 1
+      },
+      {
+        "key": "opportunity",
+        "name": "Opportunity",
+        "id": 14057,
+        "max": 5,
+        "row": 0,
+        "col": 2
+      },
+      {
+        "key": "dirtyDeeds",
+        "name": "Dirty Deeds",
+        "id": 14082,
+        "max": 2,
+        "row": 1,
+        "col": 0
+      },
+      {
+        "key": "camouflage",
+        "name": "Camouflage",
+        "id": 13975,
+        "max": 3,
+        "row": 1,
+        "col": 1
+      },
+      {
+        "key": "improvedAmbush",
+        "name": "Improved Ambush",
+        "id": 14079,
+        "max": 3,
+        "row": 1,
+        "col": 2
+      },
+      {
+        "key": "dirtyTricks",
+        "name": "Dirty Tricks",
+        "id": 1224782,
+        "max": 2,
+        "row": 1,
+        "col": 3
+      },
+      {
+        "key": "initiative",
+        "name": "Initiative",
+        "id": 13976,
+        "max": 3,
+        "row": 2,
+        "col": 0
+      },
+      {
+        "key": "premeditation",
+        "name": "Premeditation",
+        "id": 14183,
+        "max": 1,
+        "row": 2,
+        "col": 1
+      },
+      {
+        "key": "serratedBlades",
+        "name": "Serrated Blades",
+        "id": 14171,
+        "max": 3,
+        "row": 2,
+        "col": 2
+      },
+      {
+        "key": "elusiveness",
+        "name": "Elusiveness",
+        "id": 13981,
+        "max": 2,
+        "row": 3,
+        "col": 0
+      },
+      {
+        "key": "ghostlyStrike",
+        "name": "Ghostly Strike",
+        "id": 14278,
+        "max": 1,
+        "row": 3,
+        "col": 1
+      },
+      {
+        "key": "quickGetaway",
+        "name": "Quick Getaway",
+        "id": 1310728,
+        "max": 2,
+        "row": 3,
+        "col": 3,
+        "prereq": [
+          1,
+          3
+        ]
+      },
+      {
+        "key": "heightenedSenses",
+        "name": "Heightened Senses",
+        "id": 30894,
+        "max": 2,
+        "row": 4,
+        "col": 0
+      },
+      {
+        "key": "preparation",
+        "name": "Preparation",
+        "id": 14185,
+        "max": 1,
+        "row": 4,
+        "col": 1
+      },
+      {
+        "key": "hemorrhage",
+        "name": "Hemorrhage",
+        "id": 16511,
+        "max": 1,
+        "row": 4,
+        "col": 2,
+        "prereq": [
+          2,
+          2
+        ]
+      },
+      {
+        "key": "bootKnife",
+        "name": "Boot Knife",
+        "id": 1329286,
+        "max": 5,
+        "row": 5,
+        "col": 2
+      },
+      {
+        "key": "deathMark",
+        "name": "Death Mark",
+        "id": 1316709,
+        "max": 1,
+        "row": 6,
+        "col": 1,
+        "prereq": [
+          4,
+          1
+        ]
+      }
+    ]
+  }
+]
