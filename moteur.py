@@ -409,12 +409,12 @@ def simuler(rogue, boss, graine=1):
         # Pas encore un optimiseur de rotation.
         if gcd <= t:
             builder = rogue['builder']
-            if (t==0 or (vanish_cd<=t and t>0 and energie>=(50 if ouverture=='Garrote' else 60))) and ouverture in ('Garrote','Ambush'):
+            if (t==0 or (vanish_cd<=t and t>0 and (ouverture!='Garrote' or not garrote_rest) and energie>=(50 if ouverture=='Garrote' else 60))) and ouverture in ('Garrote','Ambush'):
                 nom,cout=ouverture,50 if ouverture=='Garrote' else 60
                 if t>0:
                     vanish_cd=t+300-45*tc.get('elusiveness',0)
                     stats['Vanish_casts']+=1
-            elif prep_cd<=t and prochain_shank>t and (vanish_cd>t or not rogue.get('vanish',False)):
+            elif prep_cd<=t and ((rogue.get('shank') and t<prochain_shank<inf) or (rogue.get('vanish') and t<vanish_cd<inf)):
                 nom,cout='Preparation',0
             elif bf_cd <= t and energie >=25:
                 nom,cout='Blade Flurry',25
