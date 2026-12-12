@@ -16,7 +16,8 @@ MUTILATE = {'sealFate':'seal_fate','lethality':'lethality','opportunity':'opport
             'puncturingWounds':'puncturing'}
 COMBAT = {'improvedSliceAndDice','efficientStrikes','flawlessExecution','precision',
           'weaponExpertise','dualWieldSpecialization','hackAndSlash','bladeFlurry',
-          'adrenalineRush','coldBlood','bloodSplatter','mutilate','hemorrhage','deathMark'}
+          'adrenalineRush','coldBlood','bloodSplatter','mutilate','hemorrhage','deathMark',
+          'serratedBlades','improvedAmbush','initiative','elusiveness','preparation','improvedExposeArmor'}
 ACTIFS = set(ENERGIE) | set(MUTILATE) | COMBAT
 
 def valider(rangs):
