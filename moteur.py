@@ -43,7 +43,7 @@ def configurer_builder(rogue, nom):
             raise ValueError('Estropier exige une dague dans chaque main.')
         rogue['builder'] = dict(MUTILATE)
     elif nom == 'Sinister Strike':
-        rogue['builder'] = {'nom': nom, 'cout': 40, 'bonus': 68, 'mult': 1.0, 'cp': 1}
+        rogue['builder'] = {'nom': nom, 'cout': 45, 'bonus': 68, 'mult': 1.0, 'cp': 1}
     elif nom == 'Backstab':
         if rogue['armes'][0]['normalisation'] != 1.7:
             raise ValueError('Attaque sournoise exige une dague en main droite.')
@@ -128,7 +128,9 @@ def simuler(rogue, boss, graine=1):
         else: boss['toucher_poison']=min(1,boss['toucher_poison']+.01)
         if mutilate: table_mutilate=dict(boss['jaune'],crit=min(1,boss['jaune'].get('crit',0)+.05*puncturing))
     racial_dmg = 1.05 if (race in ('nain','troll') and boss.get('creature')=='bete') or (race.startswith('skyborne') and boss.get('creature')=='elementaire') else 1
-    physique = 1 - reduction_armure(boss['armure_effective'])
+    armure_base = boss['armure_effective']
+    physique = 1 - reduction_armure(armure_base*(1-.03*tc.get('serratedBlades',0)))
+    physique_base = physique
     energie_max = rogue['energie_max'] + 5 * talents['vigor']
     if race=='gnome': energie_max *= 1.05
     energie = energie_max
@@ -151,6 +153,9 @@ def simuler(rogue, boss, graine=1):
     cb_cd = 0.0 if tc.get('coldBlood') else inf
     cb_actif = False
     hemo_fin = -inf
+    expose_fin = -inf
+    vanish_cd = 0.0 if rogue.get('vanish',False) else inf
+    prep_cd = 0.0 if tc.get('preparation') else inf
     rupture_tick = garrote_tick = mark_fin = inf
     rupture_rest = garrote_rest = mark_cp = 0
     rupture_cp = 0
@@ -320,6 +325,8 @@ def simuler(rogue, boss, graine=1):
         return resultat
 
     while t < duree:
+        if expose_fin == t:
+            physique=physique_base
         if bf_fin == t:
             changer_haste(haste_actuelle())
         if ar_cd <= t and energie <= energie_max - 20:
@@ -369,7 +376,7 @@ def simuler(rogue, boss, graine=1):
             mark_fin, mark_stock = inf,0
         if rupture_tick <= t:
             brut = (0,158.9/4,222.3/5,295.1/6,377.4/7,469.2/8)[rupture_cp]*1.175 + (0,.01175,.0235,.03525,.03525,.03525)[rupture_cp]*ap
-            physique_dealt('Rupture',brut*(1.4 if t<hemo_fin else 1),True)
+            physique_dealt('Rupture',brut*(1+.1*tc.get('serratedBlades',0))*(1.4 if t<hemo_fin else 1),True)
             rupture_rest -= 1
             rupture_tick = t+2 if rupture_rest else inf
             stats['rupture_ticks'] += 1
@@ -402,8 +409,13 @@ def simuler(rogue, boss, graine=1):
         # Pas encore un optimiseur de rotation.
         if gcd <= t:
             builder = rogue['builder']
-            if t == 0 and ouverture == 'Garrote':
-                nom,cout='Garrote',50
+            if (t==0 or (vanish_cd<=t and t>0 and energie>=(50 if ouverture=='Garrote' else 60))) and ouverture in ('Garrote','Ambush'):
+                nom,cout=ouverture,50 if ouverture=='Garrote' else 60
+                if t>0:
+                    vanish_cd=t+300-45*tc.get('elusiveness',0)
+                    stats['Vanish_casts']+=1
+            elif prep_cd<=t and prochain_shank>t and (vanish_cd>t or not rogue.get('vanish',False)):
+                nom,cout='Preparation',0
             elif bf_cd <= t and energie >=25:
                 nom,cout='Blade Flurry',25
             elif prochain_shank <= t and 5 <= energie <= energie_max - shank_gain + 5:
@@ -412,17 +424,17 @@ def simuler(rogue, boss, graine=1):
                 nom, cout = 'Slice and Dice', 25
             elif cp == 5:
                 nom = finisher_choisi
-                if nom == 'Rupture' and rupture_rest or nom == 'Death Mark' and mark_fin != inf:
+                if nom == 'Rupture' and rupture_rest or nom == 'Death Mark' and mark_fin != inf or nom == 'Expose Armor' and t<expose_fin:
                     nom = 'Eviscerate'
                 cout = max(0,rogue['evis_cout']-15*tc.get('flawlessExecution',0)) if nom == 'Eviscerate' else 25
             else:
                 nom, cout = builder['nom'], builder['cout']
             if nom in ('Sinister Strike','Hemorrhage'):
                 cout -= (0,3,5)[tc.get('efficientStrikes',0)]
-            est_finisher = nom in ('Slice and Dice', 'Eviscerate','Rupture','Death Mark')
+            est_finisher = nom in ('Slice and Dice', 'Eviscerate','Rupture','Death Mark','Expose Armor')
             if est_finisher and boot_charge:
                 cout = max(0, cout - 10)
-            if race=='gnome' and racial_fin!=inf and nom in ('Shank','Sinister Strike','Backstab','Hemorrhage','Mutilate','Eviscerate'):
+            if race=='gnome' and racial_fin!=inf and nom in ('Shank','Sinister Strike','Backstab','Hemorrhage','Mutilate','Eviscerate','Ambush'):
                 cout *= .9
             if energie >= cout:
                 if est_finisher and boot_charge:
@@ -432,11 +444,23 @@ def simuler(rogue, boss, graine=1):
                 stats['energie_depensee'] += cout
                 stats[nom + '_casts'] += 1
                 gcd = t + 1
-                if nom == 'Blade Flurry':
+                if nom == 'Preparation':
+                    prep_cd=t+600
+                    if rogue.get('shank'): prochain_shank=t
+                    if rogue.get('vanish'): vanish_cd=t
+                elif nom == 'Ambush':
+                    if rogue['armes'][0]['normalisation']!=1.7: raise ValueError('Embuscade exige une dague.')
+                    brut=(2.5*degats_arme(rng,rogue['armes'][0],ap,True)+290)*(1+.04*opportunity)
+                    table=dict(boss['jaune'],crit=min(1,boss['jaune'].get('crit',0)+.15*tc.get('improvedAmbush',0)))
+                    if attaque(nom,0,brut,False,table):
+                        ajouter_cp(1,'Ambush')
+                        if tc.get('initiative') and rng.random()<tc['initiative']/3: ajouter_cp(1,'initiative')
+                    else: gain_energie(cout*rogue['refund'],'refund')
+                elif nom == 'Blade Flurry':
                     bf_fin,bf_cd=t+15,t+120
                     stats['blade_flurry_secondes'] += min(15,duree-t)
                     changer_haste(haste_actuelle())
-                elif nom in ('Garrote','Rupture','Death Mark'):
+                elif nom in ('Garrote','Rupture','Death Mark','Expose Armor'):
                     # Jets de réussite sans dégâts directs ni proc poison.
                     table = {k:boss['jaune'].get(k,0) for k in ('rate','esquive','parade')}
                     if t < fel_fin or jet_melee(rng,table) == 'normal':
@@ -444,10 +468,18 @@ def simuler(rogue, boss, graine=1):
                             garrote_rest=6+3*tc.get('bloodSplatter',0)
                             garrote_tick=t+3
                             ajouter_cp(1,'Garrote')
+                            if tc.get('initiative') and rng.random()<tc['initiative']/3: ajouter_cp(1,'initiative')
                         elif nom == 'Rupture':
                             rupture_cp=cp
                             rupture_rest=3+cp+3*tc.get('bloodSplatter',0)
                             rupture_tick=t+2
+                            finisher()
+                        elif nom == 'Expose Armor':
+                            expose_fin=t+30
+                            # Armure saisie hors Expose Armor ; aucun cumul avec un debuff majeur externe.
+                            armure=max(0,armure_base-max(0,450*cp*(1+.25*tc.get('improvedExposeArmor',0))-boss.get('armure_majeure_externe',0)))
+                            physique=1-reduction_armure(armure*(1-.03*tc.get('serratedBlades',0)))
+                            stats['expose_secondes']+=min(30,duree-t)
                             finisher()
                         else:
                             mark_cp,mark_stock,mark_fin=cp,0,t+6
@@ -546,7 +578,7 @@ def simuler(rogue, boss, graine=1):
                 prochain_the if prochain_the > t else inf,
                 prochain_shank if prochain_shank > t else inf,
                 rupture_tick,garrote_tick,mark_fin,
-                *(x for x in (ar_cd,bf_cd,cb_cd,ar_fin,bf_fin,partage_cd,*activable_cd,*activable_fin,*croise_fin) if x>t),
+                *(x for x in (ar_cd,bf_cd,cb_cd,ar_fin,bf_fin,expose_fin,vanish_cd,prep_cd,partage_cd,*activable_cd,*activable_fin,*croise_fin) if x>t),
                 gcd if gcd > t else inf)
     if snd_debut is not None:
         stats['snd_secondes'] += duree - snd_debut
