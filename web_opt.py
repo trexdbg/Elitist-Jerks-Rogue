@@ -9,6 +9,7 @@ import os
 from equipement import (EMPLACEMENTS, objets, autorise, avertissements_objet,
                         consommable, ELIXIRS, NOURRITURES, ENCHANTS_DAGUE)
 from optimiseur import generer, optimiser
+from moteur import RACES
 from profils import ROGUE, BOSS
 
 DEFAUTS = {
@@ -64,6 +65,9 @@ def calcul(v):
     builders = v.get('builder', ['Sinister Strike'])
     if not builders or any(x not in dict(BUILDERS) for x in builders):
         raise ValueError('Générateur invalide.')
+    races = v.get('race', ['neutre'])
+    if not races or any(x not in RACES for x in races):
+        raise ValueError('Race non prise en charge.')
     r, b = deepcopy(ROGUE), deepcopy(BOSS)
     r['mutilate_talents'] = {k: entier(v,k,0,0,maxi) for k,_,maxi in TALENTS_MUTILATE}
     # Base nue : le joueur saisit AP et crit HORS force/agilité ajoutées ici.
@@ -89,7 +93,7 @@ def calcul(v):
     graine = entier(v,'graine',0,0,2147483647)
     builds,total,rejetes = generer(choix,r,b,buffs,rotations,poisons,talents,
                                    entier(v,'limite',400,1,2000),graine,phase,'strict' in v,
-                                   builders=builders)
+                                   builders=builders, races=races)
     n1 = entier(v,'n1',500,10,20000)
     n2 = entier(v,'n2',5000,10,20000)
     n3 = entier(v,'n3',20000,10,20000)
@@ -135,6 +139,7 @@ def resultats_html(r):
             poisoned = 100 * stats.get('Mutilate_poisoned_casts',0) / casts if casts else 0
             h+=f'<p>Estropier : {casts:.1f} casts · {poisoned:.1f}% sur cible empoisonnée · {stats.get("seal_fate_procs",0):.1f} Destin scellé · {stats.get("Mutilate_cp_perdus",0):.1f} CP perdus au cap.</p>'
             h+='<p>Talents isolés : '+escape(', '.join(f'{n} {x["rogue"].get("mutilate_talents",{}).get(k,0)}/{maxi}' for k,n,maxi in TALENTS_MUTILATE))+'</p>'
+        h+=f'<p>Racial : {escape(RACES[x["rogue"].get("race","neutre")])} · {a["stats"].get("racial_uses",0):.2f} utilisations · {a["stats"].get("racial_secondes",0):.1f} s actives.</p>'
         actifs=x['buffs']
         conso=[consommable(actifs[k])['name'] for k in ('elixir','food') if actifs.get(k)]
         if actifs.get('frenzy'):
@@ -176,6 +181,7 @@ def page(v=None,r=None,erreur=''):
     conso+=menu(v,'frenzy','Major Frenzy Potion',[(0,'Non'),(1,'Oui : +80 AP / 30s')],[0],True)
     conso+=menu(v,'tea','Thistle Tea',[(0,'Non'),(1,'Oui : +100 énergie')],[0],True)
     param=menu(v,'phase','Phase maximum',[(1,'Phase 1'),(2,'Phase 1 + 2')],[1])
+    param+=menu(v,'race','Race (racial actif uniquement)',list(RACES.items()),['neutre'],True)
     param+=menu(v,'builder','Générateur de CP (plusieurs pour comparer)',BUILDERS,['Sinister Strike','Mutilate'],True)
     param+=menu(v,'rotation','Slice and Dice (CP, 0 = désactivé)',[(i,str(i)) for i in range(6)],[1,3,5],True)
     param+=menu(v,'poisons','Poisons MH / OH',[(k,' / '.join(p)) for k,p in POISONS.items()],['id','di','ii'],True)
@@ -190,7 +196,7 @@ def page(v=None,r=None,erreur=''):
     checked='checked' if 'strict' in v else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Optimiseur Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
 <header><div class="eyebrow">WOW FOREVER / RECHERCHE DE BUILDS</div><h1>Optimiseur <span>dagues</span></h1><a href="/">Comparaison manuelle</a></header>
-<aside>Prototype v0.5 : Estropier et Attaque pernicieuse, Éviscération et Débiter. Classement partiel. Tables de boss et stats nues hypothétiques. Les procs d'objets, arbres complets, autres buffs temporaires ne sont pas encore calculés. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
+<aside>Prototype v0.5 : Estropier et Attaque pernicieuse, Éviscération et Débiter. Classement partiel. Tables de boss et stats nues hypothétiques. Seuls les raciaux actifs Orc/Troll sont simulés ; stats nues à saisir. Les procs d'objets, arbres complets, autres buffs temporaires ne sont pas encore calculés. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
 {err}{resultats_html(r)}<form action="/optimiseur" method="post"><h2 class="section-title">Équipement candidat</h2><section class="panel gear-grid">{gear}</section>
 <h2 class="section-title">Personnage et rencontre</h2><section class="panel fields">{base}</section>
 <h2 class="section-title">Buffs et consommables</h2><section class="panel"><p>Sommes de buffs permanents après vérification des cumuls. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
