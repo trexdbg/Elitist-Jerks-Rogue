@@ -85,3 +85,7 @@ Générateur Estropier rang 3 spécifique à Forever (hotfix du 7 décembre), de
 ## v0.6 — Surin, énergie et poisons
 
 Surin rang 2, Toxine, Flash of Steel, Boot Knife, Frappes implacables, Ruthlessness, Vigueur et autres talents DPS isolés. Critiques du poison instantané, modèle de toucher Estropier configurable, compteurs et formulaires mis à jour. [Documentation v0.6 et limites](docs/v06_energie_poisons.md). Les arbres légaux et les procs d'équipement restent prioritaires.
+
+## v0.7 — Arbres, techniques, raciaux, procs
+
+54 talents en trois arbres validables, quatre générateurs, saignements, Marque de mort, Embuscade, Exposer l'armure, premiers cooldowns, neuf choix de race, Stormshroud/Felstriker/Hand of Justice, Croisé et bijoux AP. [Guide et limites de la v0.7](docs/v07_combat_sets.md). Le mode arbre légal contrôle les contraintes, mais certains effets sont encore incomplets. Aucun BiS live validé.
