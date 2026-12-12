@@ -25,7 +25,7 @@ sort,Rupture,coef_ap_tick_2cp,0.0235,AP/tick,MODELE,E86;C1,estimation
 sort,Rupture,coef_ap_tick_3cp,0.03525,AP/tick,MODELE,E86;C1,estimation
 sort,Rupture,coef_ap_tick_4cp,0.03525,AP/tick,MODELE,E86;C1,estimation
 sort,Rupture,coef_ap_tick_5cp,0.03525,AP/tick,MODELE,E86;C1,estimation
-sort,Mutilate,coef_arme,1,multiplicateur,OFFICIEL,B1,pour chaque arme; bonus fixe rang a confirmer
+sort,Mutilate,coef_arme,1,multiplicateur,OFFICIEL,B1,pour chaque arme; bonus rang 3 dans V05
 sort,Mutilate,bonus_cible_poison,1.5,multiplicateur,OFFICIEL,B1,
 sort,Hemorrhage,coef_arme,1.45,multiplicateur,OFFICIEL,B1,hors dague
 sort,Hemorrhage,coef_dague,2.1,multiplicateur,OFFICIEL,B1,
@@ -69,7 +69,7 @@ talent,Adrenaline Rush,duree,15,secondes,CLIENT,D1,
 talent,Blade Flurry,hâte,1.2,multiplicateur,CLIENT,D1,
 talent,Blade Flurry,duree,15,secondes,CLIENT,D1,
 talent,Flawless Execution,reduction_eviscerate,15,energie,CLIENT,D1,
-talent,Seal Fate,chance_rang_max,1,fraction,CLIENT,D1,crit builder; comportement Mutilate a confirmer
+talent,Seal Fate,chance_rang_max,1,fraction,CLIENT,D1,crit builder; un seul proc par Estropier meme en double crit (V05)
 combat,rating,hit_par_pct,10,rating,MODELE,C4,implementation communautaire
 combat,rating,expertise_par_pct,10,rating,MODELE,C4,implementation communautaire
 combat,armure,formule,,,INCONNU,C4;E275,a auditer
@@ -77,3 +77,15 @@ combat,energie,tick,,,INCONNU,C4,a auditer
 combat,boss,armure_reelle,,,INCONNU,C11,par boss; ne pas inventer
 combat,hit,miss_boss_jaune,,,INCONNU,C4;C13,a auditer
 combat,hit,miss_boss_blanc_dual,,,INCONNU,C4;C13,a auditer
+sort,Mutilate,cout,60,energie,CLIENT,V05,niveau 60
+sort,Mutilate,bonus_rang3,88,degats,CLIENT,V05,par main
+sort,Mutilate,cp,2,points,CLIENT,V05,une frappe reussie suffit selon modele
+talent,Opportunity,bonus_par_rang,0.04,fraction,CLIENT,V05,5 rangs
+talent,Lethality,bonus_crit_par_rang,0.10,fraction,CLIENT,V05,2 rangs
+talent,Puncturing Wounds,crit_mutilate_par_rang,0.05,fraction,CLIENT,V05,3 rangs
+racial,Blood Fury,ap_mult,1.10,multiplicateur,CLIENT,V05,Orc
+racial,Blood Fury,duree,15,secondes,CLIENT,V05,
+racial,Blood Fury,cd,120,secondes,OFFICIEL,V05,
+racial,Berserking,haste_mult,1.10,multiplicateur,CLIENT,V05,Troll
+racial,Berserking,duree,15,secondes,OFFICIEL,V05,
+racial,Berserking,cd,180,secondes,CLIENT,V05,
