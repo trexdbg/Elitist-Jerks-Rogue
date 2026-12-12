@@ -160,6 +160,12 @@ def simuler(rogue, boss, graine=1):
     fel_fin = -inf
     hoj_cd = grave_cd = 0.0
     hoj = rogue.get('hoj',False)
+    enchants = rogue.get('enchants_arme',(0,0))
+    croise_fin = [-inf,-inf]
+    activables = rogue.get('ap_activables',[])
+    activable_cd = [0.0]*len(activables)
+    activable_fin = [-inf]*len(activables)
+    partage_cd = 0.0
     ouverture = rogue.get('ouverture','aucune')
     finisher_choisi = rogue.get('finisher','Eviscerate')
     prochain_shank = 0.0 if rogue.get('shank', False) else inf
@@ -180,6 +186,11 @@ def simuler(rogue, boss, graine=1):
     chances_poison = [rogue['chance_poison'].get(nom, 0) for nom in poisons]
     dp_stacks, dp_tick, dp_fin = 0, inf, inf
     degats, stats = Counter(), Counter()
+
+    def calcul_ap():
+        bonus = sum(x['ap'] for i,x in enumerate(activables) if t < activable_fin[i])
+        bonus += 100*rogue.get('kings_mult',1)*sum(t < fin for fin in croise_fin)
+        return (ap_base+bonus+(80 if frenzy_fin != inf else 0))*(1.1 if race=='orc' and racial_fin!=inf else 1)
 
     def gain_energie(montant, source):
         nonlocal energie
@@ -254,7 +265,7 @@ def simuler(rogue, boss, graine=1):
             mark_stock = min(cap,mark_stock+montant*0.12*mark_cp*coup*(2 if saignement else 1))
 
     def attaque(nom, main, brut, blanche, table=None, crit_facteur=2):
-        nonlocal cb_actif, fel_fin, hoj_cd, grave_cd
+        nonlocal cb_actif, fel_fin, hoj_cd, grave_cd, ap
         if cb_actif and nom in ('Sinister Strike','Backstab','Eviscerate','Ambush','Mutilate MH','Mutilate OH'):
             table = dict(table if table is not None else boss['jaune'],crit=1)
 
@@ -284,6 +295,16 @@ def simuler(rogue, boss, graine=1):
             if rng.random() < chances_set[main]:
                 stats['set_procs'] += 1
                 gain_energie(20, 'set_energie')
+        enchant=enchants[main]
+        if enchant==1900 and rng.random()<chance_ppm(1,rogue['armes'][main]['vitesse']):
+            stats['crusader_procs']+=1
+            stats['crusader_secondes_main_'+str(main)]+=max(0,min(duree,t+15)-max(t,croise_fin[main]))
+            croise_fin[main]=t+15
+            ap=calcul_ap()
+        elif enchant in (803,1898) and rng.random()<chance_ppm(6 if enchant==803 else 4,rogue['armes'][main]['vitesse']):
+            nom_enchant='Fiery Weapon' if enchant==803 else 'Lifestealing'
+            degats[nom_enchant]+=(40*boss.get('feu',1) if enchant==803 else 30*boss.get('ombre',1))*racial_dmg
+            stats[nom_enchant+'_procs']+=1
         if fel[main] and rng.random() < chance_ppm(.5,rogue['armes'][main]['vitesse']):
             stats['felstriker_procs']+=1
             stats['felstriker_secondes']+=max(0,min(duree,t+3)-max(t,fel_fin))
@@ -331,7 +352,14 @@ def simuler(rogue, boss, graine=1):
                 racial_haste = 1.1
                 changer_haste(haste_actuelle())
         # AP recalculée pour éviter les erreurs de cumul entre potion et racial.
-        ap = (ap_base + (80 if frenzy_fin != inf else 0)) * (1.1 if race == 'orc' and racial_fin != inf else 1)
+        for i,x in enumerate(activables):
+            if activable_cd[i]<=t and partage_cd<=t:
+                activable_cd[i]=t+x['cd']
+                activable_fin[i]=t+x['duree']
+                partage_cd=t+x['partage']
+                stats[x['nom']+'_uses']+=1
+                stats[x['nom']+'_secondes']+=min(x['duree'],duree-t)
+        ap = calcul_ap()
         if prochain_tick <= t:
             gain_energie(10 * tick * (2 if t < ar_fin else 1), 'regen')
             prochain_tick += tick
@@ -518,7 +546,7 @@ def simuler(rogue, boss, graine=1):
                 prochain_the if prochain_the > t else inf,
                 prochain_shank if prochain_shank > t else inf,
                 rupture_tick,garrote_tick,mark_fin,
-                *(x for x in (ar_cd,bf_cd,cb_cd,ar_fin,bf_fin) if x>t),
+                *(x for x in (ar_cd,bf_cd,cb_cd,ar_fin,bf_fin,partage_cd,*activable_cd,*activable_fin,*croise_fin) if x>t),
                 gcd if gcd > t else inf)
     if snd_debut is not None:
         stats['snd_secondes'] += duree - snd_debut
