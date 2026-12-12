@@ -90,3 +90,7 @@ Python 3, bibliothèque standard, fonctions courtes, variables explicites, comme
 ## V05 — Estropier et raciaux (12 décembre 2026)
 
 Voir [les sources et hypothèses détaillées de la v0.5](v05_estropier.md) : notes Blizzard du 7 décembre, données client pour le rang 3 et les talents, notes raciales du 26/27 octobre. Les valeurs sont reprises dans `data/mecaniques.csv` ; les hypothèses de calcul ne constituent pas une mesure live.
+
+## V06 — Surin, énergie et poisons
+
+[Documentation de la v0.6](v06_energie_poisons.md) : comparaison au client du 11 décembre et à WoWSims v1.0.39. Le modèle de toucher Estropier est configurable ; les nouvelles valeurs sont dans mecaniques.csv.
