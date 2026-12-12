@@ -13,11 +13,11 @@ from moteur import comparer, configurer_builder
 def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
             poisons=(('instant', 'deadly'), ('deadly', 'instant'), ('instant', 'instant')),
             talents=(1.0,), limite=400, graine=0, phase=1, strict=False,
-            builders=('Sinister Strike',)):
+            builders=('Sinister Strike',), races=('neutre',)):
     """Énumérer si petit espace, échantillonner sans doublon si trop grand."""
     axes = [tuple(dict.fromkeys(choix.get(k, (0,)))) for k in EMPLACEMENTS]
     axes += [tuple(dict.fromkeys(rotations)), tuple(dict.fromkeys(poisons)),
-             tuple(dict.fromkeys(talents)), tuple(dict.fromkeys(builders))]
+             tuple(dict.fromkeys(talents)), tuple(dict.fromkeys(builders)), tuple(dict.fromkeys(races))]
     base_buffs = {k:v for k,v in buffs.items() if k != 'variantes'}
     variantes = buffs.get('variantes', [{}])
     axes.append(tuple(variantes))
@@ -45,7 +45,7 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
     builds, rejetes = [], 0
     for v in combinaisons:
         ids = dict(zip(EMPLACEMENTS, v))
-        cp, pois, oh, builder, variante = v[-5:]
+        cp, pois, oh, builder, race, variante = v[-6:]
         actifs = dict(base_buffs, **variante)
         try:
             r, b, notes = appliquer(ids, rogue, boss, actifs, phase, strict)
@@ -54,7 +54,7 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
         except ValueError:
             rejetes += 1
             continue
-        r.update(snd=cp > 0, snd_cp=cp, offhand=oh)
+        r.update(snd=cp > 0, snd_cp=cp, offhand=oh, race=race)
         for a, p in zip(r['armes'], pois):
             a['poison'] = p
         builds.append({'ids': ids, 'rotation': cp, 'poisons': pois, 'oh': oh,
