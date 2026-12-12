@@ -31,6 +31,8 @@ def degats_arme(rng, arme, ap, normalisee=False):
 
 # Forever, correctif du 7 décembre 2026 ; rang 3 (niveau 60).
 MUTILATE = {'nom': 'Mutilate', 'cout': 60, 'bonus': 88, 'mult': 1.0, 'cp': 2}
+RACES = {'neutre': 'Référence sans racial', 'orc': 'Orc — Fureur sanguinaire',
+         'troll': 'Troll — Berserker'}
 
 
 def configurer_builder(rogue, nom):
@@ -67,7 +69,11 @@ def simuler(rogue, boss, graine=1):
         seal_fate, lethality, opportunity, puncturing = talents_mutilate(rogue)
         table_mutilate = dict(boss['jaune'])
         table_mutilate['crit'] = min(1, table_mutilate.get('crit', 0) + 0.05 * puncturing)
-    ap = rogue['ap'] + (30 if rogue['t0'] >= 3 else 0)
+    ap_base = rogue['ap'] + (30 if rogue['t0'] >= 3 else 0)
+    ap = ap_base
+    race = rogue.get('race', 'neutre')
+    if race not in RACES:
+        raise ValueError('Race non prise en charge.')
     physique = 1 - reduction_armure(boss['armure_effective'])
     energie = rogue['energie_max']
     cp = 0
@@ -79,6 +85,9 @@ def simuler(rogue, boss, graine=1):
     prochaine_frenzy = 0.0 if rogue.get('frenzy') else inf
     frenzy_fin = inf
     prochain_the = 0.0 if rogue.get('tea') else inf
+    prochain_racial = 0.0 if race != 'neutre' else inf
+    racial_fin = inf
+    racial_haste = 1.0
     gcd = 0.0
     snd_fin = inf
     snd_debut = None
@@ -144,16 +153,29 @@ def simuler(rogue, boss, graine=1):
         return resultat
 
     while t < duree:
-        # Uptime du poison persistant ; Instant Poison seul ne laisse pas de debuff.
         if frenzy_fin <= t:
-            ap -= 80
             frenzy_fin = inf
         if prochaine_frenzy <= t:
-            ap += 80
             frenzy_fin = t + 30
             prochaine_frenzy = t + 120
             stats['frenzy_uses'] += 1
             stats['frenzy_secondes'] += min(30, duree-t)
+        # Raciaux offensifs au pull puis dès disponibilité (hors GCD supposé).
+        if racial_fin <= t:
+            racial_fin = inf
+            if race == 'troll':
+                racial_haste = 1.0
+                changer_haste(rogue['haste'] * (rogue['snd_haste'] if snd_debut is not None else 1))
+        if prochain_racial <= t:
+            racial_fin = t + 15
+            prochain_racial = t + (120 if race == 'orc' else 180)
+            stats['racial_uses'] += 1
+            stats['racial_secondes'] += min(15, duree - t)
+            if race == 'troll':
+                racial_haste = 1.1
+                changer_haste(rogue['haste'] * racial_haste * (rogue['snd_haste'] if snd_debut is not None else 1))
+        # AP recalculée pour éviter les erreurs de cumul entre potion et racial.
+        ap = (ap_base + (80 if frenzy_fin != inf else 0)) * (1.1 if race == 'orc' and racial_fin != inf else 1)
         if prochain_tick <= t:
             gain_energie(10 * tick, 'regen')
             prochain_tick += tick
@@ -166,7 +188,7 @@ def simuler(rogue, boss, graine=1):
         if snd_fin <= t:
             stats['snd_secondes'] += t - snd_debut
             snd_debut, snd_fin = None, inf
-            changer_haste(rogue['haste'])
+            changer_haste(rogue['haste'] * racial_haste)
         for main, arme in enumerate(rogue['armes']):
             if swings[main] <= t:
                 brut = degats_arme(rng, arme, ap)
@@ -191,7 +213,7 @@ def simuler(rogue, boss, graine=1):
                 gcd = t + 1
                 if nom == 'Slice and Dice':
                     snd_debut, snd_fin = t, t + (6 + 3 * cp) * rogue['snd_duree_facteur']
-                    changer_haste(rogue['haste'] * rogue['snd_haste'])
+                    changer_haste(rogue['haste'] * rogue['snd_haste'] * racial_haste)
                     cp = 0
                 elif nom == 'Mutilate':
                     # Snapshot avant les deux frappes : un poison appliqué pendant
@@ -237,7 +259,8 @@ def simuler(rogue, boss, graine=1):
             prochain_the = t + 300
         # Avancer directement au prochain événement, jamais après la fin du combat.
         t = min(prochain_tick, *swings, dp_tick, dp_fin, snd_fin, duree,
-                prochaine_frenzy, frenzy_fin, prochain_the if prochain_the > t else inf,
+                prochaine_frenzy, frenzy_fin, prochain_racial, racial_fin,
+                prochain_the if prochain_the > t else inf,
                 gcd if gcd > t else inf)
     if snd_debut is not None:
         stats['snd_secondes'] += duree - snd_debut
