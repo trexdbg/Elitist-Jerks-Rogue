@@ -81,3 +81,7 @@ Depuis l'interface locale, ouvrir **Optimiseur de builds dagues**. Sélection de
 ## v0.5 — Estropier et raciaux
 
 Générateur Estropier rang 3 spécifique à Forever (hotfix du 7 décembre), deux frappes et quatre talents isolés. Comparaison multi-builds et manuelle, raciaux actifs Orc/Troll, filtre par emplacement et nouveaux indicateurs. [Mécaniques, provenance et limites](docs/v05_estropier.md). Les arbres de talents complets, Surin/Toxine et les autres raciaux ne sont pas encore simulés ; aucun BiS validé.
+
+## v0.6 — Surin, énergie et poisons
+
+Surin rang 2, Toxine, Flash of Steel, Boot Knife, Frappes implacables, Ruthlessness, Vigueur et autres talents DPS isolés. Critiques du poison instantané, modèle de toucher Estropier configurable, compteurs et formulaires mis à jour. [Documentation v0.6 et limites](docs/v06_energie_poisons.md). Les arbres légaux et les procs d'équipement restent prioritaires.
