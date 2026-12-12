@@ -81,9 +81,11 @@ def calcul(v):
         valider(r['arbre'])
     r['finisher']=v.get('finisher',['Eviscerate'])[-1]
     r['ouverture']=v.get('ouverture',['aucune'])[-1]
-    if r['finisher'] not in ('Eviscerate','Rupture','Death Mark') or r['ouverture'] not in ('aucune','Garrote'):
+    if r['finisher'] not in ('Eviscerate','Rupture','Death Mark','Expose Armor') or r['ouverture'] not in ('aucune','Garrote','Ambush'):
         raise ValueError('Compétence non prise en charge.')
-    r['talents_combat']={k:entier(v,k,0,0,m) for k,m in [('bladeFlurry',1),('adrenalineRush',1),('coldBlood',1),('bloodSplatter',1),('efficientStrikes',2),('flawlessExecution',1),('hackAndSlash',5)]}
+    r['vanish']=bool(entier(v,'vanish',0,0,1))
+    b['armure_majeure_externe']=nombre(v,'armure_majeure_externe',0,0,5000)
+    r['talents_combat']={k:entier(v,k,0,0,m) for k,m in [('bladeFlurry',1),('adrenalineRush',1),('coldBlood',1),('bloodSplatter',1),('efficientStrikes',2),('flawlessExecution',1),('hackAndSlash',5),('serratedBlades',3),('improvedAmbush',3),('initiative',3),('elusiveness',2),('preparation',1),('improvedExposeArmor',2)]}
     r['shank'] = bool(entier(v,'shank',1,0,1))
     r['crit_poison'] = nombre(v,'crit_poison',0,0,100)/100
     r['mutilate_mode'] = v.get('mutilate_mode',['commun'])[-1]
@@ -223,8 +225,10 @@ def page(v=None,r=None,erreur=''):
     conso+=menu(v,'tea','Thistle Tea',[(0,'Non'),(1,'Oui : +100 énergie')],[0],True)
     param=menu(v,'phase','Phase maximum',[(1,'Phase 1'),(2,'Phase 1 + 2')],[1])
     param+=menu(v,'race','Race (effets DPS partiels)',list(RACES.items()),['neutre'],True)
-    param+=menu(v,'finisher','Finisher principal',[('Eviscerate','Éviscération'),('Rupture','Rupture'),('Death Mark','Marque de mort')],['Eviscerate'])
-    param+=menu(v,'ouverture','Ouverture',[('aucune','Aucune'),('Garrote','Garrot')],['aucune'])
+    param+=menu(v,'finisher','Finisher principal',[('Eviscerate','Éviscération'),('Rupture','Rupture'),('Death Mark','Marque de mort'),('Expose Armor','Exposer l’armure')],['Eviscerate'])
+    param+=menu(v,'ouverture','Ouverture',[('aucune','Aucune'),('Garrote','Garrot'),('Ambush','Embuscade')],['aucune'])
+    param+=menu(v,'vanish','Réutiliser l’ouverture via Disparition',[(0,'Non'),(1,'Oui')],[0])
+    param+=champ(v,'armure_majeure_externe','Réduction armure majeure déjà appliquée',0,0,5000)
     param+=menu(v,'creature','Type de cible',[('autre','Autre'),('bete','Bête'),('elementaire','Élémentaire')],['autre'])
     param+=menu(v,'saignements','Saignements autorisés',[(0,'Non'),(1,'Oui')],[1])
     param+=champ(v,'feu','Dégâts Feu conservés (%)',100,0,100,0.1)
@@ -245,7 +249,7 @@ def page(v=None,r=None,erreur=''):
         ('coeurs','Processus CPU',min(4,os.cpu_count() or 1),1,4),('graine','Graine',0,0,2147483647)))
     talent_html=''.join(menu(v,k,n,[(i,f'{i}/{maxi}') for i in range(maxi+1)],[0]) for k,n,maxi in TALENTS_MUTILATE)
     talent_energie_html=''.join(menu(v,k,n,[(i,f'{i}/{maxi}') for i in range(maxi+1)],[0]) for k,n,maxi in TALENTS_ENERGIE)
-    combat_html=''.join(menu(v,k,k,[(i,f'{i}/{m}') for i in range(m+1)],[0]) for k,m in [('bladeFlurry',1),('adrenalineRush',1),('coldBlood',1),('bloodSplatter',1),('efficientStrikes',2),('flawlessExecution',1),('hackAndSlash',5)])
+    combat_html=''.join(menu(v,k,k,[(i,f'{i}/{m}') for i in range(m+1)],[0]) for k,m in [('bladeFlurry',1),('adrenalineRush',1),('coldBlood',1),('bloodSplatter',1),('efficientStrikes',2),('flawlessExecution',1),('hackAndSlash',5),('serratedBlades',3),('improvedAmbush',3),('initiative',3),('elusiveness',2),('preparation',1),('improvedExposeArmor',2)])
     tree_mode=menu(v,'talent_mode','Mode talents',[('arbre','Arbre légal (51 points max)'),('libre','Laboratoire : rangs isolés')],['libre'])
     tree_html=html_arbres(v)
     err=f'<p class="error">{escape(erreur)}</p>' if erreur else ''
