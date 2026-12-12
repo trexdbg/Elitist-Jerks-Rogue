@@ -12,6 +12,7 @@ class TestsV06(unittest.TestCase):
     def config(self, duree=1.1):
         r,b = deepcopy(ROGUE),deepcopy(BOSS)
         r.update(ap=0,snd=False,t0=0,t05=0,offhand=1, instant_base=(100,100))
+        r['builder']['cout']=40  # fixture historique pour les tests v0.6
         for a in r['armes']:
             a.update(min=10,max=10,vitesse=3,normalisation=1.7,poison='aucun')
         b.update(duree=duree,armure_effective=0,blanc={},jaune={},toucher_poison=1,nature=1)
