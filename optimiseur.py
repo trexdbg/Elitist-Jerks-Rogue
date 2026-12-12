@@ -8,6 +8,7 @@ from multiprocessing import get_context
 
 from equipement import EMPLACEMENTS, appliquer
 from moteur import comparer, configurer_builder
+from talents import appliquer_arbre, valider
 
 
 def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
@@ -15,6 +16,13 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
             talents=(1.0,), limite=400, graine=0, phase=1, strict=False,
             builders=('Sinister Strike',), races=('neutre',)):
     """Énumérer si petit espace, échantillonner sans doublon si trop grand."""
+    arbre = rogue.get('arbre')
+    if arbre is not None:
+        valider(arbre)
+        talents = (0.5+0.25*arbre.get('dualWieldSpecialization',0),)
+        builders = tuple(x for x in builders if x not in ('Mutilate','Hemorrhage') or arbre.get({'Mutilate':'mutilate','Hemorrhage':'hemorrhage'}[x]))
+        if rogue.get('finisher') == 'Death Mark' and not arbre.get('deathMark'):
+            raise ValueError('Marque de mort exige son talent.')
     axes = [tuple(dict.fromkeys(choix.get(k, (0,)))) for k in EMPLACEMENTS]
     axes += [tuple(dict.fromkeys(rotations)), tuple(dict.fromkeys(poisons)),
              tuple(dict.fromkeys(talents)), tuple(dict.fromkeys(builders)), tuple(dict.fromkeys(races))]
@@ -49,6 +57,10 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
         actifs = dict(base_buffs, **variante)
         try:
             r, b, notes = appliquer(ids, rogue, boss, actifs, phase, strict)
+            if arbre is not None:
+                notes += ['Talent non simulé : '+x for x in appliquer_arbre(r,b,arbre)]
+                if strict and notes:
+                    raise ValueError('Effet non simulé.')
             if builder != r['builder']['nom'] or builder == 'Mutilate':
                 configurer_builder(r, builder)
         except ValueError:
