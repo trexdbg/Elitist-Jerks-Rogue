@@ -86,3 +86,7 @@ Les dossiers E222 à E7 ci-dessus sont identifiés, pas encore analysés intégr
 ## F. Règles de programmation demandées
 
 Python 3, bibliothèque standard, fonctions courtes, variables explicites, commentaires en français. Données modifiables en CSV, calculs séparés ; pas de framework, pas de classes complexes, pas de dépendance externe au départ. Les noms des capacités en anglais correspondent aux logs et au client. Commencer par une fonction à la fois avec tests simples. Le moteur n'est pas encore implémenté.
+
+## V05 — Estropier et raciaux (12 décembre 2026)
+
+Voir [les sources et hypothèses détaillées de la v0.5](v05_estropier.md) : notes Blizzard du 7 décembre, données client pour le rang 3 et les talents, notes raciales du 26/27 octobre. Les valeurs sont reprises dans `data/mecaniques.csv` ; les hypothèses de calcul ne constituent pas une mesure live.
