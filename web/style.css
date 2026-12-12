@@ -9,3 +9,5 @@
 .gear-slot option:checked{background:#6f5934;color:#fff4d5}
 @media(max-width:900px){.gear-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.gear-grid,.fields{grid-template-columns:1fr}}
+
+.talent-trees{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.talent-tree{border:1px solid #62523b;border-radius:8px;padding:8px;background:#1a1b20}.talent-nodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(7,minmax(94px,auto));gap:5px}.talent-node{display:flex;flex-direction:column;justify-content:space-between;border:1px solid #695638;padding:5px;border-radius:5px;min-width:0;font-size:11px;overflow-wrap:anywhere;background:#27262a}.talent-node select{width:100%;min-width:0;padding:2px}.talent-node small{color:#c3a878;font-size:10px}@media(max-width:1050px){.talent-trees{grid-template-columns:1fr}.talent-nodes{grid-template-rows:repeat(7,minmax(70px,auto))}}
