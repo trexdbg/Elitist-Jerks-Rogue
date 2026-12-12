@@ -10,6 +10,7 @@ from equipement import (EMPLACEMENTS, objets, autorise, avertissements_objet,
                         consommable, ELIXIRS, NOURRITURES, ENCHANTS_DAGUE)
 from optimiseur import generer, optimiser
 from profils import ROGUE, BOSS
+import web_builder
 
 DEFAUTS = {
     'tete': [16707, 226829], 'cou': [11933], 'epaules': [16708, 226826],
@@ -65,6 +66,11 @@ def calcul(v):
     buffs = {k: nombre(v,k,d,0,hi) for k,d,hi in (
         ('force_base',70,500),('agi_base',130,500),('force',0,500),('agilite',0,500),
         ('ap',0,2000),('crit',0,50),('hit',0,50),('haste',0,100),('kings',0,20))}
+    config = web_builder.configuration(v)
+    notes_config = []
+    if config is not None:
+        oh, notes_config = web_builder.appliquer_configuration(config,r,b,buffs)
+        talents = [oh]
     buffs['zone'] = entier(v,'zone',0,0,999999)
     categories = {'elixir':ELIXIRS,'food':NOURRITURES,'enchant_mh':ENCHANTS_DAGUE,
                   'enchant_oh':ENCHANTS_DAGUE,'frenzy':(0,1),'tea':(0,1)}
@@ -78,6 +84,8 @@ def calcul(v):
     graine = entier(v,'graine',0,0,2147483647)
     builds,total,rejetes = generer(choix,r,b,buffs,rotations,poisons,talents,
                                    entier(v,'limite',400,1,2000),graine,phase,'strict' in v)
+    for build in builds:
+        build['notes'].extend(notes_config)
     n1 = entier(v,'n1',500,10,20000)
     n2 = entier(v,'n2',5000,10,20000)
     n3 = entier(v,'n3',20000,10,20000)
@@ -114,6 +122,10 @@ def resultats_html(r):
     for i,x in enumerate(res,1):
         a=x['resultat']
         h+=f'<details {"open" if i==1 else ""}><summary>{i}. {a["dps"]:.2f} ± {a["marge_95"]:.2f} DPS | SnD {x["rotation"]} CP | {escape("/".join(x["poisons"]))} | OH {100*x["oh"]:.0f}%</summary>'
+        config=x['rogue'].get('character_config')
+        if config:
+            totaux=[sum(config['talents'].get(t['fieldName'],0) for t in a['talents']) for a in web_builder.arbres()]
+            h+='<p>Race : '+escape(web_builder.RACES[config['race']][0])+' · Talents : '+ '/'.join(map(str,totaux))+'</p>'
         h+='<p>Équipement :</p><ul>'+''.join(f'<li>{escape(k)} : {escape(noms.get(id,"Vide"))} ({id})</li>' for k,id in x['ids'].items())+'</ul>'
         h+='<p>DPS par source : '+escape(', '.join(f'{k}: {d:.2f}' for k,d in a['dps_sources'].items()))+'</p>'
         h+=f'<p>AP hors bonus T0 : {x["rogue"]["ap"]:.1f} · Procs set : {a["stats"].get("set_procs",0):.2f} · Énergie set utile : {a["stats"].get("set_energie_utile",0):.2f}</p>'
@@ -160,7 +172,7 @@ def page(v=None,r=None,erreur=''):
     param=menu(v,'phase','Phase maximum',[(1,'Phase 1'),(2,'Phase 1 + 2')],[1])
     param+=menu(v,'rotation','Slice and Dice (CP, 0 = désactivé)',[(i,str(i)) for i in range(6)],[1,3,5],True)
     param+=menu(v,'poisons','Poisons MH / OH',[(k,' / '.join(p)) for k,p in POISONS.items()],['id','di','ii'],True)
-    param+=menu(v,'oh_talent','Dual Wield Specialization isolé (pas un arbre complet)',[(0.5,'0/2 : 50%'),(1.0,'2/2 : 100%')],[1.0],True)
+    param+=menu(v,'oh_talent','Dual Wield historique (ignoré avec le calculateur de talents)',[(0.5,'0/2 : 50%'),(1.0,'2/2 : 100%')],[1.0],True)
     param+=''.join(champ(v,k,n,d,lo,hi) for k,n,d,lo,hi in (
         ('limite','Maximum de builds explorés',400,1,2000),('n1','Combats étape 1',500,10,20000),
         ('k1','Présélectionnés',40,1,100),('n2','Combats étape 2',5000,10,20000),
@@ -169,10 +181,10 @@ def page(v=None,r=None,erreur=''):
     err=f'<p class="error">{escape(erreur)}</p>' if erreur else ''
     checked='checked' if 'strict' in v else ''
     return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Optimiseur Rogue</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<header><div class="eyebrow">WOW FOREVER / RECHERCHE DE BUILDS</div><h1>Optimiseur <span>dagues</span></h1><a href="/">Comparaison manuelle</a></header>
-<aside>Prototype v0.4 : classement partiel, Sinister Strike / Eviscerate / SnD seulement. Tables de boss et stats nues hypothétiques. Les procs d'objets, arbres complets, autres buffs temporaires ne sont pas encore calculés. Vérifier faction, disponibilité et effets. Ctrl+clic pour sélectionner plusieurs candidats par emplacement.</aside>
-{err}{resultats_html(r)}<form action="/optimiseur" method="post"><h2 class="section-title">Équipement candidat</h2><section class="panel fields">{gear}</section>
+<header><div class="eyebrow">WOW FOREVER / RECHERCHE DE BUILDS</div><h1>Rogue <span>Character Builder</span></h1><p>Équipement · Talents · Racials · Optimisation</p><a href="/">Comparaison manuelle historique</a></header>
+<aside>Prototype v0.5 : rotation historique inchangée (Sinister Strike / Eviscerate / SnD). Calcul partiel : effets de talents et raciaux non intégrés signalés dans le classement. Les stats nues restent manuelles. Vérifier faction, disponibilité et effets.</aside>
+{err}{resultats_html(r)}<form action="/optimiseur" method="post">{web_builder.panneau(v,DEFAUTS,gear)}
 <h2 class="section-title">Personnage et rencontre</h2><section class="panel fields">{base}</section>
-<h2 class="section-title">Buffs et consommables</h2><section class="panel"><p>Sommes de buffs permanents après vérification des cumuls. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
-<h2 class="section-title">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser tout effet/set incomplet</label><button type="submit">Rechercher les meilleurs builds</button></section>
+<h2 class="section-title" id="cb-buffs">Buffs et consommables</h2><section class="panel"><p>Sommes de buffs permanents après vérification des cumuls. Aucun world buff automatique.</p><div class="fields">{raid}{conso}</div></section>
+<h2 class="section-title" id="cb-run">Recherche progressive</h2><section class="panel fields">{param}<label><input type="checkbox" name="strict" value="1" {checked}> Refuser les effets d’équipement / sets incomplets</label><button type="submit">Rechercher les meilleurs builds</button></section>
 <p class="muted">Calcul local potentiellement long. Progression affichée dans la console Python. Ne pas fermer la console. L'échantillonnage et les éliminations sont heuristiques.</p></form></main></body></html>'''
