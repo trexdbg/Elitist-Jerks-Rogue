@@ -12,8 +12,8 @@ ROGUE = {
     ],
     'chance_poison': {'instant': 0.20, 'deadly': 0.30},
     'instant_base': (91, 121), 'deadly_base_tick': 31,
-    'builder': {'nom': 'Sinister Strike', 'cout': 40, 'bonus': 68, 'mult': 1.0, 'cp': 1},
-    'evis_cout': 35, 'evis_base': (0, 100), 'evis_par_cp': 168,
+    'builder': {'nom': 'Sinister Strike', 'cout': 45, 'bonus': 68, 'mult': 1.0, 'cp': 1},
+    'evis_cout': 35, 'evis_base': (60, 180), 'evis_par_cp': 189,
     'refund': 0.80, 'snd': True, 'snd_cp': 3, 'snd_haste': 1.30, 'snd_duree_facteur': 1.45,
 }
 # Tables effectives (après toucher et expertise), pas des caps Forever validés.
