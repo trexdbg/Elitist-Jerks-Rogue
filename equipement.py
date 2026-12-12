@@ -42,7 +42,7 @@ def avertissements_objet(o):
     messages = []
     for cle in ('itemEffects', 'procRate', 'weaponSkills', 'randomSuffixOptions',
                 'randomSuffixGroup', 'creatureFamilies', 'socketColors'):
-        if o.get(cle):
+        if o.get(cle) and not (o['id'] in (12590,11815) and cle in ('itemEffects','procRate')):
             messages.append(cle)
     for cle in ('areaStats', 'zoneStats', 'mobTypeStats'):
         if v.get(cle):
@@ -117,9 +117,13 @@ def appliquer(ids, rogue, boss, buffs=None, phase=1, strict=False):
                 min=v['weaponDamageMin'], max=v['weaponDamageMax'],
                 vitesse=o['weaponSpeed'], normalisation=1.7)
     r['t0'], r['t05'] = sets[184], sets[1676]
+    r['stormshroud'] = sets[142]
+    r['felstriker'] = [choisis[k]['id']==12590 for k in ('mh','oh')]
+    r['hoj'] = any(o['id']==11815 for o in choisis.values())
+    r['sets'] = dict(sets)
     for id, n in sets.items():
         if (id == 184 and n >= 3) or (id == 1676 and n >= 2) or (id not in (184, 1676) and n >= 2):
-            avertissements.append(f'Set {id} ({n} pièces) : seuls T0 3/5p et T0.5 4p sont calculés.')
+            avertissements.append(f'Set {id} ({n} pièces) : seuls T0 3/5p, T0.5 4p et Stormshroud 3p sont calculés.')
     # Valeurs permanentes saisies par le joueur : pas de présomption de cumul.
     stats[0] += buffs.get('force', 0)
     stats[1] += buffs.get('agilite', 0)
