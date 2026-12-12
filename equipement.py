@@ -16,7 +16,9 @@ EMPLACEMENTS = {
 # Un seul choix par catégorie dans cette version (cumul conservateur).
 ELIXIRS = (0, 13452, 12451, 12460, 12820, 274273, 274274, 274275, 274276)
 NOURRITURES = (0, 250072)
-ENCHANTS_DAGUE = (0, 2563, 2564)
+ENCHANTS_DAGUE = (0, 2563, 2564, 1900, 803, 1898)
+# Slots avec enchantements statiques DPS identifiés dans le catalogue.
+TYPES_ENCHANT = {'tete':1,'cou':2,'epaules':3,'cape':4,'torse':5,'poignets':6,'mains':7,'jambes':9,'pieds':10,'bague1':11,'bague2':11}
 
 
 @lru_cache(maxsize=None)
@@ -37,12 +39,28 @@ def enchantement(id):
                 if x['effectId'] == id and x['name'].startswith('Enchant Weapon -'))
 
 
+@lru_cache(maxsize=None)
+def enchants_slot(slot,phase=2):
+    return {x['effectId']:x for x in lire('forever/enchants.json') if x.get('type')==TYPES_ENCHANT[slot] and x.get('phase',99)<=phase and not x.get('enchantEffects') and any(v for i,v in enumerate(x.get('stats',[])) if i in (0,1,14,17,18,19,20,21))}
+
+
+def ap_activable(o):
+    """Bonus AP simple uniquement : pas de proc ou de cumul inventé."""
+    effets=o.get('itemEffects',[])
+    if len(effets)!=1 or not effets[0].get('onUse'): return None
+    e=effets[0]; st=e.get('scalingOptions',{}).get('0',{}).get('stats',{})
+    if not st.get('14') or set(st)-{'14','15'} or not e.get('effectDurationMs'): return None
+    u=e['onUse']
+    if not u.get('cooldownMs'): return None
+    return {'nom':o['name'],'ap':st['14'],'duree':e['effectDurationMs']/1000,'cd':u['cooldownMs']/1000,'partage':max(0,u.get('categoryCooldownMs',0))/1000}
+
+
 def avertissements_objet(o):
     v = o['scalingOptions']['0']
     messages = []
     for cle in ('itemEffects', 'procRate', 'weaponSkills', 'randomSuffixOptions',
                 'randomSuffixGroup', 'creatureFamilies', 'socketColors'):
-        if o.get(cle) and not (o['id'] in (12590,11815) and cle in ('itemEffects','procRate')):
+        if o.get(cle) and not ((o['id'] in (12590,11815) or ap_activable(o)) and cle in ('itemEffects','procRate')):
             messages.append(cle)
     for cle in ('areaStats', 'zoneStats', 'mobTypeStats'):
         if v.get(cle):
@@ -121,6 +139,7 @@ def appliquer(ids, rogue, boss, buffs=None, phase=1, strict=False):
     r['felstriker'] = [choisis[k]['id']==12590 for k in ('mh','oh')]
     r['hoj'] = any(o['id']==11815 for o in choisis.values())
     r['sets'] = dict(sets)
+    r['ap_activables'] = [x for o in choisis.values() if (x:=ap_activable(o))]
     for id, n in sets.items():
         if (id == 184 and n >= 3) or (id == 1676 and n >= 2) or (id not in (184, 1676) and n >= 2):
             avertissements.append(f'Set {id} ({n} pièces) : seuls T0 3/5p, T0.5 4p et Stormshroud 3p sont calculés.')
@@ -144,11 +163,19 @@ def appliquer(ids, rogue, boss, buffs=None, phase=1, strict=False):
                     ajouter_stats(stats, zone['stats'])
                 else:
                     avertissements.append(c['name'] + ' : bonus DPS inactif dans cette zone.')
+    r['enchants_arme'] = [buffs.get('enchant_mh',0),buffs.get('enchant_oh',0)]
+    r['kings_mult'] = 1+buffs.get('kings',0)/100
+    for slot in TYPES_ENCHANT:
+        id = buffs.get('enchant_'+slot,0)
+        if id:
+            if slot not in choisis or id not in enchants_slot(slot,phase):
+                raise ValueError('Enchantement invalide : '+slot)
+            ajouter_stats(stats,enchants_slot(slot,phase)[id]['stats'])
     for cle in ('enchant_mh', 'enchant_oh'):
         id = buffs.get(cle, 0)
         if id not in ENCHANTS_DAGUE:
             raise ValueError('Enchantement non pris en charge.')
-        if id:
+        if id in (2563,2564):
             ajouter_stats(stats, enchantement(id)['stats'])
     # Conversions communautaires v1.0.39 : rating par 1 point de %.
     multiplicateur = 1 + buffs.get('kings', 0)/100
