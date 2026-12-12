@@ -12,7 +12,7 @@ from time import perf_counter
 import webbrowser
 from threading import Timer
 
-from moteur import comparer, configurer_builder
+from moteur import comparer, configurer_builder, RACES
 from profils import ROGUE, BOSS
 import web_opt
 
@@ -97,6 +97,7 @@ def profil_rogue(valeurs, prefixe):
         a['poison'] = choix(valeurs, p+'poison', a['poison'], ('instant', 'deadly', 'aucun'))
     builder = choix(valeurs, prefixe+'_builder', 'Sinister Strike', ('Sinister Strike','Mutilate'))
     configurer_builder(r, builder)
+    r['race'] = choix(valeurs, prefixe+'_race', 'neutre', RACES)
     r['mutilate_talents'] = {k:int(nombre(valeurs,prefixe+'_'+k,0,0,maxi))
                            for k,_,maxi in web_opt.TALENTS_MUTILATE}
     return r, v
@@ -154,6 +155,7 @@ def carte_rogue(valeurs, p, titre):
                    for c,n,d,lo,hi,pas in CHAMPS_ROGUE)
     html += select(valeurs,p+'_mode','Modèle de proc set','ppm',[('ppm','PPM normalisé'),('fixe','Chance fixe')])
     html += select(valeurs,p+'_tick','Tick énergie (hypothèse)','2',[('2','20 énergie / 2 s'),('0.1','1 énergie / 0,1 s')])
+    html += select(valeurs,p+'_race','Race (racial actif uniquement)','neutre',list(RACES.items()))
     html += select(valeurs,p+'_builder','Générateur de CP','Sinister Strike',web_opt.BUILDERS)
     html += ''.join(select(valeurs,p+'_'+k,n+' (Estropier seulement)','0',
                           [(str(i),f'{i}/{maxi}') for i in range(maxi+1)])
@@ -194,7 +196,7 @@ def resultats_html(resultats, secondes=None):
         for s in sorted(set(a['dps_sources']) | set(b['dps_sources'])):
             x,y = (r['dps_sources'].get(s,0) for r in (a,b))
             h += f'<tr><td>{escape(s)} (DPS)</td><td>{x:.2f}<div class="bar" style="width:{100*x/maximum:.2f}%"></div></td><td>{y:.2f}<div class="bar alt" style="width:{100*y/maximum:.2f}%"></div></td></tr>'
-        for cle, nom in [('Mutilate_casts','Estropier : casts'),('Mutilate_poisoned_casts','Estropier : cible empoisonnée'),('seal_fate_procs','Destin scellé : procs'),('Mutilate_cp_perdus','Estropier : CP perdus'),('set_procs','Procs T0/T0.5'),('set_energie_brut','Énergie set brute'),('set_energie_utile','Énergie set utile'),('energie_perdue','Énergie totale perdue au cap'),('snd_secondes','Slice and Dice (%)')]:
+        for cle, nom in [('racial_uses','Racial : utilisations'),('racial_secondes','Racial : secondes'),('Mutilate_casts','Estropier : casts'),('Mutilate_poisoned_casts','Estropier : cible empoisonnée'),('seal_fate_procs','Destin scellé : procs'),('Mutilate_cp_perdus','Estropier : CP perdus'),('set_procs','Procs T0/T0.5'),('set_energie_brut','Énergie set brute'),('set_energie_utile','Énergie set utile'),('energie_perdue','Énergie totale perdue au cap'),('snd_secondes','Slice and Dice (%)')]:
             facteur = 100/resultats[i][1] if cle=='snd_secondes' else 1
             h += f'<tr><td>{nom}</td><td>{a["stats"].get(cle,0)*facteur:.2f}</td><td>{b["stats"].get(cle,0)*facteur:.2f}</td></tr>'
         h += '</tbody></table></section>'
