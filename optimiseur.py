@@ -7,16 +7,17 @@ from math import prod
 from multiprocessing import get_context
 
 from equipement import EMPLACEMENTS, appliquer
-from moteur import comparer
+from moteur import comparer, configurer_builder
 
 
 def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
             poisons=(('instant', 'deadly'), ('deadly', 'instant'), ('instant', 'instant')),
-            talents=(1.0,), limite=400, graine=0, phase=1, strict=False):
+            talents=(1.0,), limite=400, graine=0, phase=1, strict=False,
+            builders=('Sinister Strike',)):
     """Énumérer si petit espace, échantillonner sans doublon si trop grand."""
     axes = [tuple(dict.fromkeys(choix.get(k, (0,)))) for k in EMPLACEMENTS]
     axes += [tuple(dict.fromkeys(rotations)), tuple(dict.fromkeys(poisons)),
-             tuple(dict.fromkeys(talents))]
+             tuple(dict.fromkeys(talents)), tuple(dict.fromkeys(builders))]
     base_buffs = {k:v for k,v in buffs.items() if k != 'variantes'}
     variantes = buffs.get('variantes', [{}])
     axes.append(tuple(variantes))
@@ -44,10 +45,12 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
     builds, rejetes = [], 0
     for v in combinaisons:
         ids = dict(zip(EMPLACEMENTS, v))
-        cp, pois, oh, variante = v[-4:]
+        cp, pois, oh, builder, variante = v[-5:]
         actifs = dict(base_buffs, **variante)
         try:
             r, b, notes = appliquer(ids, rogue, boss, actifs, phase, strict)
+            if builder != r['builder']['nom'] or builder == 'Mutilate':
+                configurer_builder(r, builder)
         except ValueError:
             rejetes += 1
             continue
@@ -55,7 +58,7 @@ def generer(choix, rogue, boss, buffs, rotations=(1, 3, 5),
         for a, p in zip(r['armes'], pois):
             a['poison'] = p
         builds.append({'ids': ids, 'rotation': cp, 'poisons': pois, 'oh': oh,
-                       'rogue': r, 'boss': b, 'notes': notes, 'buffs': actifs})
+                       'rogue': r, 'boss': b, 'notes': notes, 'buffs': actifs, 'builder': builder})
         if len(builds) >= limite:
             break
     if not builds:
